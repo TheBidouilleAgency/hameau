@@ -1,0 +1,1 @@
+{ "session_id": "{{session}}", "hook_event_name": "Stop", "cwd": "{{cwd}}", "stop_hook_active": false }

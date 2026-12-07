@@ -1,0 +1,152 @@
+// Shared pieces of the conformance suite: a daemon to talk to, requests over its Unix socket, and
+// validators built from the published JSON Schemas (docs/spec/schema/), never from the TypeScript
+// types: a client or a server in another language checks itself against exactly these files.
+//
+// By default the suite starts this repository's daemon (server/index.ts) with a temporary home. To
+// check another implementation of the daemon, start it yourself and give its socket:
+//   HAMEAU_CONFORMANCE_SOCKET=/path/to/hameau.sock npm run conformance
+
+import { spawn, type ChildProcess } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import AjvModule from "ajv";
+
+export const ROOT = path.resolve(import.meta.dirname, "..");
+const SCHEMAS = path.join(ROOT, "docs", "spec", "schema");
+
+type Validate = ((data: unknown) => boolean) & { errors?: unknown };
+const Ajv = (AjvModule as unknown as { default?: typeof AjvModule }).default ?? AjvModule;
+const ajv = new (Ajv as unknown as new (o: object) => { compile: (s: object) => Validate })({ strict: false, allErrors: true });
+const cache = new Map<string, Validate>();
+
+/** Throws, with the schema's own words, when `data` is not a valid `type`. */
+export function assertSchema(type: string, data: unknown): void {
+  let v = cache.get(type);
+  if (!v) {
+    v = ajv.compile(JSON.parse(fs.readFileSync(path.join(SCHEMAS, `${type}.schema.json`), "utf8")));
+    cache.set(type, v);
+  }
+  if (!v(data)) throw new Error(`${type} non conforme : ${JSON.stringify(v.errors, null, 2)}\n${JSON.stringify(data).slice(0, 2000)}`);
+}
+
+export interface Daemon {
+  socket: string;
+  home: string;
+  stop: () => void;
+  log: () => string;
+}
+
+async function freePort(): Promise<number> {
+  const s = net.createServer();
+  await new Promise<void>((r) => s.listen(0, "127.0.0.1", r));
+  const p = (s.address() as net.AddressInfo).port;
+  await new Promise((r) => s.close(r));
+  return p;
+}
+
+/** The daemon under test: the one given by HAMEAU_CONFORMANCE_SOCKET, or this repository's. */
+export async function startDaemon(extra: Record<string, string> = {}): Promise<Daemon> {
+  const given = process.env.HAMEAU_CONFORMANCE_SOCKET;
+  if (given) return { socket: given, home: os.homedir(), stop: () => {}, log: () => "" };
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "hameau-conf-"));
+  const data = path.join(home, ".config", "hameau");
+  const env = {
+    PATH: process.env.PATH!,
+    HOME: home,
+    HAMEAU_HOME: data,
+    HAMEAU_PORT: String(await freePort()),
+    HAMEAU_POLL_MS: "300",
+    HERDR_SOCKET: path.join(home, "no-herdr.sock"),
+    CLAUDE_SETTINGS: path.join(home, ".claude", "settings.json"),
+    CLAUDE_PROJECTS_DIR: path.join(home, ".claude", "projects"),
+    ...extra,
+  };
+  const proc: ChildProcess = spawn(process.execPath, [path.join(ROOT, "server", "index.ts")], { env, stdio: ["ignore", "pipe", "pipe"] });
+  let out = "";
+  proc.stdout!.on("data", (c) => (out += c));
+  proc.stderr!.on("data", (c) => (out += c));
+  let exit: number | null = null;
+  proc.on("exit", (c) => (exit = c));
+  const socket = path.join(data, "hameau.sock");
+  const t0 = Date.now();
+  while (!fs.existsSync(socket) || !out.includes("socket local :")) {
+    if (exit !== null || Date.now() - t0 > 10_000) throw new Error(`le démon n'a pas démarré :\n${out}`);
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return {
+    socket,
+    home,
+    log: () => out,
+    stop: () => {
+      proc.kill();
+      fs.rmSync(home, { recursive: true, force: true });
+    },
+  };
+}
+
+export interface Answer {
+  status: number;
+  headers: http.IncomingHttpHeaders;
+  text: string;
+  json: () => unknown;
+}
+
+/** One request over the daemon's Unix socket (no token: the socket's permission is the proof). */
+export function request(d: Daemon, method: string, pathname: string, body?: unknown, headers: Record<string, string> = {}): Promise<Answer> {
+  const payload = body === undefined ? undefined : typeof body === "string" ? body : JSON.stringify(body);
+  return new Promise((resolve, reject) => {
+    const req = http.request(
+      { socketPath: d.socket, method, path: pathname, headers: { ...(payload !== undefined && typeof body !== "string" ? { "content-type": "application/json" } : {}), ...headers } },
+      (res) => {
+        let text = "";
+        res.setEncoding("utf8");
+        res.on("data", (c) => (text += c));
+        res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, text, json: () => JSON.parse(text) }));
+      },
+    );
+    req.on("error", reject);
+    req.end(payload);
+  });
+}
+
+/** The first event of the state stream (GET /api/events), then the stream is closed. */
+export function firstEvent(d: Daemon): Promise<{ event: string; data: unknown; contentType: string }> {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ socketPath: d.socket, method: "GET", path: "/api/events" }, (res) => {
+      let buf = "";
+      res.setEncoding("utf8");
+      res.on("data", (c) => {
+        buf += c;
+        const end = buf.indexOf("\n\n");
+        if (end < 0) return;
+        const block = buf.slice(0, end);
+        const event = /^event: (.*)$/m.exec(block)?.[1] ?? "message";
+        const data = JSON.parse(block.split("\n").filter((l) => l.startsWith("data: ")).map((l) => l.slice(6)).join("\n"));
+        req.destroy();
+        resolve({ event, data, contentType: String(res.headers["content-type"]) });
+      });
+    });
+    req.on("error", (e) => (e.message.includes("aborted") || e.message.includes("socket hang up") ? undefined : reject(e)));
+    req.end();
+  });
+}
+
+/** Waits until `check` returns something truthy, or fails after `ms`. */
+export async function until<T>(what: string, check: () => Promise<T | null | undefined | false> | T | null | undefined | false, ms = 15_000): Promise<T> {
+  const t0 = Date.now();
+  for (;;) {
+    const v = await check();
+    if (v) return v;
+    if (Date.now() - t0 > ms) throw new Error(`délai dépassé : ${what}`);
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
+/** A Claude Code hook payload from conformance/fixtures/hooks, with the session and folder filled in. */
+export function hookFixture(name: string, vars: { session: string; cwd: string }): Record<string, unknown> {
+  const raw = fs.readFileSync(path.join(import.meta.dirname, "fixtures", "hooks", `${name}.json`), "utf8");
+  return JSON.parse(raw.replaceAll("{{session}}", vars.session).replaceAll("{{cwd}}", JSON.stringify(vars.cwd).slice(1, -1)));
+}

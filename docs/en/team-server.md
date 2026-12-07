@@ -1,0 +1,100 @@
+# Team server
+
+Publishing to a team server is optional. This page explains how to link your machine to one, what Hameau sends and never sends, how to choose the folders it covers, the "direct" option, and how to unlink.
+
+Hameau knows **no server by default**: without a link, nothing leaves your machine. A team server is any server that implements [the publication spec](../spec/publication.md), such as Plica. It receives a thin snapshot of your building and shows your team's village. Hameau itself only publishes: the online view belongs to the team server.
+
+## Link your machine
+
+You need the `https://` address your team server gives you, and at least one folder to publish.
+
+**From the Bureau**: **Settings → My villages → Link a village**. Fill in the address (required), an optional building name and the published folders, then **Link**. The Bureau shows a code and opens the page where you enter it. The window updates by itself once the server confirms.
+
+**From a terminal**:
+
+```bash
+hameau link https://team.example --include ~/dev/my-project [--exclude ~/dev/my-project/hr] [--name "The workshop"]
+```
+
+or, with npm:
+
+```bash
+npm run village:login -- https://team.example "The workshop" --include ~/dev/my-project
+npm run village:status
+```
+
+Both print a code and the page where you enter it, then wait. With `hameau link`, Ctrl-C stops waiting; the linking goes on in the Bureau. Linking follows the device authorization flow described in [the publication spec](../spec/publication.md#linking-a-machine).
+
+## What is published
+
+Once linked, the daemon publishes a reduced snapshot of its building, for the folders you chose:
+
+- first names, statuses, which agent is the orchestrator;
+- one word of activity (`read`, `test`, `git`…);
+- how full the context is;
+- the interns' first names.
+
+It **never** publishes mission titles, paths, repositories, branches, messages, prompts or terminal output. Identifiers are replaced by an HMAC computed with a secret that never leaves the machine. The team server sends nothing back to drive your machine: it only answers, and `GET /v1/me` says what it accepts.
+
+The Bureau on your machine always shows everything, whatever you publish.
+
+## Scope: the folders you choose
+
+A machine can be linked to several team servers (your company's, a personal one…). Each one only receives the agents working in **the folders you gave it**. A folder covers its subfolders, and you can exclude some. Nothing is published while no folder is chosen.
+
+Change a link's folders in **Settings → My villages → Folders…**. The rule lives in [`shared/scope.ts`](../../shared/scope.ts), with no dependency, so other tools can reuse it.
+
+## The "direct" option
+
+Off by default, set per link: **Also send each agent's ticket, wait and consumption**. When you turn it on, that server also receives, for each published agent:
+
+- the ticket key read from the git branch name (for example `DEMO-137`), never the branch itself;
+- whether it waits for a human (a permission, a decision or a review), and since when;
+- its last activity, rounded to 5 minutes.
+
+And, per ticket and per day (UTC), four numbers on what the agents consumed:
+
+- an **API-equivalent** amount in cents: what those tokens would cost at the public per-token API price, even if you are on a subscription;
+- the tokens of models without a known price;
+- the total number of tokens;
+- the **active minutes**.
+
+Never per session, never a model name. Tickets are only sent for the ticket prefixes (Jira project keys) the server accepts, and consumption only to a server that announces `costs` in `/v1/me`. If you turned the option on with an older version, consumption is not included until you confirm it in the settings (**Include consumption**).
+
+Prices live in [`server/prices.ts`](../../server/prices.ts), dated, with their source in a comment, fast mode included for the models whose price page gives one. An unknown model, or a fast-mode answer from a model without a fast price, keeps its tokens but gets no amount.
+
+Active time is defined in [`server/costs.ts`](../../server/costs.ts): the moments an agent was working (its answers and its tools' results, at most 5 minutes per silence), never time spent waiting for a person, including the work of subagents (their own transcripts). Two agents on the same ticket at the same time count once on one machine; machines add up.
+
+The keys already sent are kept in `~/.config/hameau/costs-sent.json` (`0600`, keys and days only), so Hameau can withdraw, by sending zeros, what the server must no longer keep: folders or prefixes reduced, option turned off, link removed.
+
+The exact payloads are in [the publication spec](../spec/publication.md#the-direct-option).
+
+## Building name
+
+Without a name you chose, your building is called "Atelier" followed by four random characters ("Atelier K7QM"), picked once and kept in `config.json`. Never your machine's name or your account name, which often say who you are.
+
+A link made by an older version without a stored name takes this neutral name. A stored name is never changed without you, even if it is your machine's name: the settings warn you, and **Rename** changes it for that server.
+
+## Server address
+
+Only `https://` is accepted: the device token and the snapshots never travel in clear.
+
+- `http://` is only accepted for a server running on your machine, under the names `localhost`, `127.0.0.1` or `[::1]`. Not `*.localhost` or `.test`: the system may hand those to an ordinary DNS.
+- A link already saved with `http://` stays listed (so you can unlink it), but nothing is sent to it any more.
+- Calls to the server follow no redirect.
+- The verification page the server returns is only opened if it is `https://` (or `http://` on exactly the same origin as a local server: scheme, host and port).
+
+## My account
+
+Once linked, **Settings** shows **My account**: the login, a label and a link ("See my account"), as the server describes them in `/v1/me`. Hameau shows them and nothing else: it locks nothing and sells nothing. The last answer is kept in `account.json`.
+
+## Unlink
+
+In **Settings → My villages**, **Unlink** stops publishing to that server. From a terminal:
+
+```bash
+npm run village:logout -- <id>   # one link (ids from npm run village:status)
+npm run village:logout           # every link
+```
+
+Before forgetting a link's token, Hameau sends zeros for the consumption figures it sent there, so the server can drop them. The machine may stay listed on the team server: remove it there too.

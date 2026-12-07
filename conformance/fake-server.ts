@@ -1,0 +1,115 @@
+// A fake team server for the publication spec (docs/spec/publication.md): the device flow, /v1/me,
+// and the two things a daemon sends, each checked against its JSON Schema and its limits. Every
+// request it gets is kept, with what was wrong with it, for the tests to read.
+//
+// Also runs on its own, to try a daemon by hand (approves every code at once):
+//   node conformance/fake-server.ts [port]     then: hameau link http://127.0.0.1:<port> --include ~/dev
+
+import crypto from "node:crypto";
+import http from "node:http";
+import { COST_LIMITS, PUBLISH_LIMITS, type MeResponse } from "../shared/protocol.ts";
+import { assertSchema } from "./lib.ts";
+
+export interface Received {
+  method: string;
+  path: string;
+  auth: string | null;
+  body: string;
+  /** Why it does not conform, or null. */
+  problem: string | null;
+}
+
+export interface FakeServer {
+  url: string;
+  received: Received[];
+  /** The device tokens it gave. */
+  tokens: Set<string>;
+  close: () => Promise<void>;
+}
+
+export async function startFakeServer(opts: { port?: number; me?: Partial<MeResponse> } = {}): Promise<FakeServer> {
+  const received: Received[] = [];
+  const tokens = new Set<string>();
+  const codes = new Map<string, string>();
+  let url = "";
+  const server = http.createServer((req, res) => {
+    let body = "";
+    req.setEncoding("utf8");
+    req.on("data", (c) => (body += c));
+    req.on("end", () => {
+      const auth = req.headers.authorization ?? null;
+      const r: Received = { method: req.method ?? "", path: req.url ?? "", auth, body, problem: null };
+      received.push(r);
+      const send = (status: number, data: unknown) => {
+        res.writeHead(status, { "content-type": "application/json" });
+        res.end(JSON.stringify(data));
+      };
+      const bearer = auth?.startsWith("Bearer ") ? auth.slice(7) : null;
+      const authed = bearer !== null && tokens.has(bearer);
+      try {
+        if (req.method === "POST" && r.path === "/v1/device/start") {
+          const device = crypto.randomBytes(16).toString("hex");
+          const user = crypto.randomBytes(3).toString("hex").toUpperCase();
+          codes.set(device, user);
+          const answer = { device_code: device, user_code: user, verification_uri: `${url}/device`, verification_uri_complete: `${url}/device?code=${user}`, interval: 1, expires_in: 600 };
+          assertSchema("DeviceStartResponse", answer);
+          return send(200, answer);
+        }
+        if (req.method === "POST" && r.path === "/v1/device/token") {
+          const parsed = JSON.parse(body) as unknown;
+          assertSchema("DeviceTokenRequest", parsed);
+          const device = (parsed as { device_code: string }).device_code;
+          if (!codes.has(device)) return send(400, { error: "expired_token" });
+          codes.delete(device);
+          const token = crypto.randomBytes(24).toString("base64url");
+          tokens.add(token);
+          return send(200, { token });
+        }
+        if (req.method === "GET" && r.path === "/v1/me") {
+          if (!authed) return send(401, { error: "unauthorized" });
+          const me: MeResponse = { login: "conformance", account: { label: "Conformance server", url: `${url}/account` }, ticketPrefixes: ["DEMO"], costs: 1, validUntil: Date.now() + 3600_000, ...opts.me };
+          assertSchema("MeResponse", me);
+          return send(200, me);
+        }
+        if (req.method === "POST" && r.path === "/v1/building") {
+          if (!authed) return send(401, { error: "unauthorized" });
+          if (Buffer.byteLength(body) > PUBLISH_LIMITS.maxBodyBytes) throw new Error(`corps trop gros : ${Buffer.byteLength(body)} octets`);
+          const b = JSON.parse(body) as { name: string; agents: { first: string; interns: unknown[] }[] };
+          assertSchema("PublicBuilding", b);
+          if (b.name.length > PUBLISH_LIMITS.maxNameLength) throw new Error("nom trop long");
+          if (b.agents.length > PUBLISH_LIMITS.maxAgents) throw new Error("trop d'agents");
+          for (const a of b.agents) {
+            if (a.first.length > PUBLISH_LIMITS.maxFirstLength) throw new Error("prénom trop long");
+            if (a.interns.length > PUBLISH_LIMITS.maxInterns) throw new Error("trop de stagiaires");
+          }
+          return send(200, { ok: true });
+        }
+        if (req.method === "POST" && r.path === "/v1/costs") {
+          if (!authed) return send(401, { error: "unauthorized" });
+          if (Buffer.byteLength(body) > COST_LIMITS.maxBodyBytes) throw new Error("corps trop gros");
+          const c = JSON.parse(body) as { days: unknown[] };
+          assertSchema("PublicCosts", c);
+          if (c.days.length > COST_LIMITS.maxDays) throw new Error("trop de jours");
+          return send(200, { ok: true });
+        }
+        return send(404, { error: "not found" });
+      } catch (e) {
+        r.problem = (e as Error).message;
+        return send(400, { error: r.problem });
+      }
+    });
+  });
+  await new Promise<void>((resolve) => server.listen(opts.port ?? 0, "127.0.0.1", resolve));
+  url = `http://127.0.0.1:${(server.address() as { port: number }).port}`;
+  return { url, received, tokens, close: () => new Promise((r) => server.close(() => r())) };
+}
+
+if (import.meta.main) {
+  const s = await startFakeServer({ port: Number(process.argv[2]) || 8787 });
+  console.log(`faux serveur d'équipe sur ${s.url} (approuve tout code) ; Ctrl-C pour arrêter`);
+  let seen = 0;
+  setInterval(() => {
+    for (const r of s.received.slice(seen)) console.log(`${r.method} ${r.path} ${r.problem ? `NON CONFORME : ${r.problem}` : "ok"}`);
+    seen = s.received.length;
+  }, 500);
+}

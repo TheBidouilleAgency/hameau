@@ -1,0 +1,74 @@
+# The Hameau protocol
+
+Hameau is a small daemon that sees the Claude Code sessions of one person on one machine. The protocol is how
+other tools plug into it. Hameau is one implementation of it; an orchestrator, a desktop app or a team server can
+implement either side without using any of Hameau's code.
+
+The protocol has three parts, each with its own document and its own version:
+
+| Spec | Who talks to whom | Version |
+|---|---|---|
+| [Declarations](declarations.md) | A session, or the tool that launched it, tells the daemon what the session is: role, team, control, mission | 1.0 |
+| [Local API](local-api.md) | A client on the same machine (the Bureau, a native app, a cockpit, a script) reads the live state and acts on agents | 1.0 |
+| [Publication](publication.md) | The daemon sends a thin snapshot to a team server the person chose, and reads back what that server accepts | 1.0 |
+
+What the protocol deliberately does not cover: anything hosted, or shared by several people. Hameau stops at one
+machine and one person. A team server receives the publication and is free to do what it wants with it.
+
+## Source of truth and schemas
+
+The types live in [`shared/protocol.ts`](../../shared/protocol.ts). Each message a client or a server may need to
+check has a JSON Schema (draft-07) in [`schema/`](schema/), generated from those types:
+
+| Spec | Schemas |
+|---|---|
+| Declarations | `DeclareRequest`, `DeclareResponse` |
+| Local API | `HealthResponse`, `StatusResponse`, `HameauState`, `Action`, `ActionResponse`, `ErrorResponse`, `ConversationResponse`, `ChoicesResponse`, `ReadResponse` |
+| Publication | `PublicBuilding`, `PublicCosts`, `DeviceStartResponse`, `DeviceTokenRequest`, `DeviceTokenResponse`, `MeResponse` |
+
+`npm run spec:gen` writes the schemas, and `npm run spec:check` fails when a committed schema no longer matches
+the types. The CI runs the check, so a type can't change without its schema, or the reverse.
+
+## Versions
+
+Each spec has a version `MAJOR.MINOR`. The daemon reports the local one in `GET /api/health` (`protocol`) and in
+every state (`HameauState.protocol`). Publication payloads carry their own `v`.
+
+- **Minor**: something is added. A new optional field, a new route, a new action, a new value a client may ignore.
+  A client written for 1.0 keeps working with 1.3.
+- **Major**: something is removed, renamed, or changes meaning. A required field added to a request, a route
+  removed, a field whose unit changes. A client must check the major version before relying on anything.
+
+Rules for both sides:
+
+- **Clients ignore what they don't know**: unknown fields in a state, unknown actions in a newer spec, unknown
+  statuses (treat them as `unknown`).
+- **The daemon ignores what it doesn't know** in declarations (an unknown key, an invalid value: ignored, never an
+  error), so a newer orchestrator never breaks an older daemon.
+- **Publication payloads are strict**: a team server should refuse unknown fields (`additionalProperties: false`)
+  and the daemon bumps `v` instead of adding one silently.
+
+## Conformance
+
+[`conformance/`](../../conformance/) holds a suite that checks an implementation against these documents and the
+schemas, never against the TypeScript types:
+
+- `local.test.ts` starts a daemon (this one, or yours with `HAMEAU_CONFORMANCE_SOCKET=/path/to/hameau.sock`),
+  replays Claude Code hook fixtures, declares, acts, and validates every answer.
+- `publication.test.ts` links a daemon to a fake team server (`fake-server.ts`), which validates every request it
+  receives and checks that nothing private leaves the machine.
+- `fake-server.ts` also runs on its own (`node conformance/fake-server.ts 8787`), to try a daemon by hand.
+
+```bash
+npm run spec:check     # schemas match the types
+npm run conformance    # the suite, against this repository's daemon
+```
+
+## Examples
+
+Every example of the local API goes through the daemon's Unix socket, which needs no token:
+
+```bash
+SOCK="${HAMEAU_SOCKET:-${HAMEAU_HOME:-$HOME/.config/hameau}/hameau.sock}"
+curl -s --unix-socket "$SOCK" http://localhost/api/health
+```

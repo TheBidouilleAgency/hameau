@@ -1,0 +1,185 @@
+// POST /api/action: an allowlist, not a generic proxy. Each action checks its own parameters; only
+// these reach herdr, the hooks installer or the village link.
+
+import crypto from "node:crypto";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { markSeen, renameAgent } from "./roster.ts";
+import { setBrand } from "./brand.ts";
+import { setStoredLang } from "./lang.ts";
+import { ConfigUnreadable } from "./config.ts";
+import { codeOf } from "./errors.ts";
+import { installHooks, uninstallHooks } from "./sources/hooks.ts";
+import { logout, serverUrlMissing, renameLink, setDirect, setScope, startLogin } from "./publish.ts";
+import { checkVillageUrl } from "./village-url.ts";
+import { cleanBuildingName, defaultBuildingName } from "./building.ts";
+import { normalizeScope } from "../shared/scope.ts";
+import { BadRequest, str } from "./http.ts";
+import type { Live } from "./live.ts";
+import type { LocalAuth } from "./auth.ts";
+import type { Host } from "./sources/types.ts";
+import { isLang, type Action, type Agent } from "../shared/protocol.ts";
+
+export interface ActionDeps {
+  host: Host;
+  live: Live;
+  auth: LocalAuth;
+  /** The hook script copied by "Installer les hooks". */
+  hookSource: string;
+  /** Re-sends the consumption numbers now (a narrowed scope or a turned-off option withdraws them). */
+  costsTick: () => void;
+  /** Asks the village for the plan now. */
+  refreshAccount: () => void;
+}
+
+/** The agent, if the daemon can do `cap` with it. */
+export function agentWith(live: Live, id: string, cap: keyof Agent["caps"]): Agent {
+  const a = live.state.agents.find((x) => x.id === id);
+  if (!a) throw new BadRequest(`agent inconnu : ${id}`, "unknownAgent", { id });
+  if (!a.caps[cap]) throw new BadRequest(`${a.first} est en lecture seule (session lancée hors d'un hôte que Hameau pilote)`, "readOnly", { first: a.first });
+  return a;
+}
+
+function expandDir(raw: string): string {
+  const dir = path.resolve(raw.replace(/^~(?=$|\/)/, os.homedir()));
+  let st: fs.Stats;
+  try {
+    st = fs.statSync(dir);
+  } catch {
+    throw new BadRequest(`dossier introuvable : ${raw}`, "noFolder", { path: raw });
+  }
+  if (!st.isDirectory()) throw new BadRequest(`ce n'est pas un dossier : ${raw}`, "notFolder", { path: raw });
+  return dir;
+}
+
+/**
+ * A setting kept in config.json. A file that cannot be read is never replaced (server/config.ts):
+ * the action is refused with a code the interface translates, instead of failing as a server error.
+ */
+function saved<T>(save: () => T): T {
+  try {
+    return save();
+  } catch (e) {
+    if (e instanceof ConfigUnreadable) throw new BadRequest(e.message, ...codeOf(e));
+    throw e;
+  }
+}
+
+export async function runAction(d: ActionDeps, body: Partial<Action> & Record<string, unknown>) {
+  const { host, live } = d;
+  const scheduleRefresh = live.schedule;
+  switch (body.action) {
+    case "prompt":
+      return host.prompt(agentWith(live, str(body.agent, "agent"), "prompt").id, str(body.text, "text"));
+    case "keys": {
+      const keys = body.keys;
+      if (!Array.isArray(keys) || !keys.every((k) => typeof k === "string")) throw new BadRequest("keys must be string[]");
+      return host.keys(agentWith(live, str(body.agent, "agent"), "keys").id, keys);
+    }
+    case "focus":
+      return host.focus(agentWith(live, str(body.agent, "agent"), "focus").id);
+    case "set_name":
+      try {
+        renameAgent(str(body.key, "key"), str(body.name, "name"));
+      } catch (e) {
+        throw new BadRequest((e as Error).message, ...codeOf(e));
+      }
+      scheduleRefresh();
+      return { ok: true };
+    case "mark_seen": {
+      const ok = markSeen(live.rawAgents, str(body.agent, "agent"));
+      if (ok) scheduleRefresh();
+      return { ok };
+    }
+    case "hire": {
+      const cwd = expandDir(str(body.cwd, "cwd"));
+      const name = typeof body.name === "string" ? body.name.replace(/[^\p{L}\p{N} _.-]/gu, "").trim().slice(0, 32) : "";
+      const prompt = typeof body.prompt === "string" && body.prompt.trim() ? body.prompt : undefined;
+      const token = `hire:${crypto.randomBytes(9).toString("base64url")}`;
+      const id = await host.hire({ cwd, name: name || undefined, prompt, env: { HAMEAU_AGENT_ID: token } });
+      live.hire(id, token);
+      scheduleRefresh(0);
+      return { id };
+    }
+    case "hooks": {
+      if (body.install === true) {
+        const backup = installHooks(d.hookSource);
+        scheduleRefresh(0);
+        return { installed: true, backup };
+      }
+      const removed = uninstallHooks();
+      scheduleRefresh(0);
+      return { installed: false, removed };
+    }
+    case "village_login": {
+      const missing = serverUrlMissing(body.url);
+      if (missing) throw new BadRequest(missing, "serverUrlMissing");
+      const url = (body.url as string).trim();
+      // The device token and every snapshot go there: never in clear over the network.
+      const insecure = await checkVillageUrl(url);
+      if (insecure) throw new BadRequest(insecure, "insecureVillage");
+      // Never the host or user name by default: it is published (see server/building.ts).
+      const name = (typeof body.name === "string" && cleanBuildingName(body.name)) || defaultBuildingName();
+      const scope = normalizeScope(body.scope as never, os.homedir());
+      if (!scope.include.length) throw new BadRequest("choisis au moins un dossier à publier", "scopeEmpty");
+      return startLogin(url, name, scope, () => {
+        scheduleRefresh(0);
+        d.refreshAccount(); // a new link brings its account
+      });
+    }
+    case "village_logout":
+      logout(str(body.link, "link"));
+      scheduleRefresh(0);
+      return { ok: true };
+    case "rotate_token": {
+      // "Déconnecter tous les navigateurs": every session dies, this one included.
+      d.auth.rotate();
+      return { ok: true };
+    }
+    case "village_rename": {
+      try {
+        const name = renameLink(str(body.link, "link"), str(body.name, "name"));
+        scheduleRefresh(0);
+        return { name };
+      } catch (e) {
+        throw new BadRequest((e as Error).message, ...codeOf(e));
+      }
+    }
+    case "village_scope": {
+      try {
+        const scope = setScope(str(body.link, "link"), normalizeScope(body.scope as never, os.homedir()));
+        scheduleRefresh(0);
+        d.costsTick(); // folders narrowed: what they no longer cover is withdrawn
+        return { scope };
+      } catch (e) {
+        throw new BadRequest((e as Error).message, ...codeOf(e));
+      }
+    }
+    case "village_direct": {
+      try {
+        const direct = setDirect(str(body.link, "link"), body.direct === true);
+        scheduleRefresh(0);
+        d.costsTick(); // turned off: the open days already sent are withdrawn
+        if (direct) d.refreshAccount(); // the allow-list of ticket prefixes comes with /v1/me
+        return { direct };
+      } catch (e) {
+        throw new BadRequest((e as Error).message, ...codeOf(e));
+      }
+    }
+    case "set_brand": {
+      const name = saved(() => setBrand(typeof body.name === "string" ? body.name : ""));
+      scheduleRefresh(0);
+      return { brand: name };
+    }
+    case "set_lang": {
+      // Only the two languages the interface has: the value goes into the page the service serves.
+      if (!isLang(body.lang)) throw new BadRequest("lang must be \"fr\" or \"en\"", "badLang");
+      const lang = saved(() => setStoredLang(body.lang));
+      scheduleRefresh(0); // every open window follows through the state stream
+      return { lang };
+    }
+    default:
+      throw new BadRequest(`unknown action: ${String(body.action)}`);
+  }
+}

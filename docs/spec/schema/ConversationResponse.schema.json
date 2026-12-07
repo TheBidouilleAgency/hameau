@@ -1,0 +1,183 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hameau.io/spec/schema/ConversationResponse.schema.json",
+  "type": "object",
+  "properties": {
+    "rev": {
+      "type": "number"
+    },
+    "unchanged": {
+      "type": "boolean"
+    },
+    "items": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/ChatItem"
+      }
+    }
+  },
+  "required": [
+    "rev"
+  ],
+  "additionalProperties": false,
+  "definitions": {
+    "ChatItem": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "user"
+            },
+            "id": {
+              "type": "string"
+            },
+            "ts": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "images": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "ts",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "assistant"
+            },
+            "id": {
+              "type": "string"
+            },
+            "ts": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "ts",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "tools"
+            },
+            "id": {
+              "type": "string"
+            },
+            "ts": {
+              "type": "string"
+            },
+            "tools": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/ToolCall"
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "ts",
+            "tools"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "event"
+            },
+            "id": {
+              "type": "string"
+            },
+            "ts": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "ts",
+            "text"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "notice"
+            },
+            "id": {
+              "type": "string"
+            },
+            "ts": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string"
+            },
+            "code": {
+              "type": "string",
+              "const": "compacted"
+            }
+          },
+          "required": [
+            "kind",
+            "id",
+            "ts",
+            "text"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "ToolCall": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        },
+        "error": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "name",
+        "summary"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

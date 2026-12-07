@@ -1,0 +1,14 @@
+# gitleaks: the default rules, minus two public values that look like keys. Each one is matched on
+# its whole line, so the same rule still catches anything else.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Cloudflare Web Analytics beacon token: public by design, rendered in every page of hameau.io"
+regexTarget = "line"
+regexes = ['''data-cf-beacon='\{"token": "[0-9a-f]{32}"\}''']
+
+[[allowlists]]
+description = "The sample nonce of RFC 6455 (section 1.3), used in a WebSocket upgrade test"
+regexTarget = "line"
+regexes = ['''"sec-websocket-key": "dGhlIHNhbXBsZSBub25jZQ=="''']

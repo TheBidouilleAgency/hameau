@@ -1,0 +1,156 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hameau.io/spec/schema/StatusResponse.schema.json",
+  "type": "object",
+  "properties": {
+    "hameau": {
+      "type": "boolean",
+      "const": true
+    },
+    "protocol": {
+      "type": "string",
+      "description": "PROTOCOL_VERSION."
+    },
+    "version": {
+      "type": "string",
+      "description": "The daemon's own version."
+    },
+    "http": {
+      "type": "boolean",
+      "description": "The Bureau on 127.0.0.1:`port`; false in socket-only mode (HAMEAU_HTTP=off), `port` then null."
+    },
+    "port": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "socket": {
+      "type": "string",
+      "description": "The daemon's Unix socket."
+    },
+    "herdr": {
+      "type": "object",
+      "properties": {
+        "connected": {
+          "type": "boolean"
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "connected",
+        "version"
+      ],
+      "additionalProperties": false,
+      "description": "The terminal host (herdr): reachable or not. Without it, sessions show from their hooks, read-only."
+    },
+    "hooks": {
+      "type": "object",
+      "properties": {
+        "installed": {
+          "type": "boolean"
+        },
+        "outdated": {
+          "type": "boolean"
+        },
+        "lastEventAt": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "installed",
+        "outdated",
+        "lastEventAt"
+      ],
+      "additionalProperties": false,
+      "description": "Claude Code hooks installed in ~/.claude/settings.json, an outdated script, the last event (ms)."
+    },
+    "agents": {
+      "type": "object",
+      "properties": {
+        "total": {
+          "type": "number"
+        },
+        "working": {
+          "type": "number"
+        },
+        "blocked": {
+          "type": "number"
+        },
+        "done": {
+          "type": "number"
+        },
+        "idle": {
+          "type": "number"
+        },
+        "readOnly": {
+          "type": "number"
+        }
+      },
+      "required": [
+        "total",
+        "working",
+        "blocked",
+        "done",
+        "idle",
+        "readOnly"
+      ],
+      "additionalProperties": false,
+      "description": "Agents seen now, by status, and how many can only be watched (hooks only)."
+    },
+    "servers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "published": {
+            "type": "number"
+          },
+          "refused": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "url",
+          "name",
+          "published",
+          "refused"
+        ],
+        "additionalProperties": false
+      },
+      "description": "Team servers this machine is linked to (none by default)."
+    }
+  },
+  "required": [
+    "hameau",
+    "protocol",
+    "version",
+    "http",
+    "port",
+    "socket",
+    "herdr",
+    "hooks",
+    "agents",
+    "servers"
+  ],
+  "additionalProperties": false,
+  "description": "GET /api/status: a short summary for `hameau status` and for tools that check an install. Nothing a client could not read in the state, minus the details.",
+  "definitions": {}
+}

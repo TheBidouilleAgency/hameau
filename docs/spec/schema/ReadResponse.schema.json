@@ -1,0 +1,30 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hameau.io/spec/schema/ReadResponse.schema.json",
+  "type": "object",
+  "properties": {
+    "text": {
+      "type": "string"
+    },
+    "cols": {
+      "type": [
+        "number",
+        "null"
+      ]
+    },
+    "rows": {
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "text",
+    "cols",
+    "rows"
+  ],
+  "additionalProperties": false,
+  "description": "Response of GET /api/read. `cols`/`rows` is the terminal's real size.",
+  "definitions": {}
+}

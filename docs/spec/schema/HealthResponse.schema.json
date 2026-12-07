@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hameau.io/spec/schema/HealthResponse.schema.json",
+  "type": "object",
+  "properties": {
+    "hameau": {
+      "type": "boolean",
+      "const": true
+    },
+    "protocol": {
+      "type": "string",
+      "description": "PROTOCOL_VERSION."
+    },
+    "version": {
+      "type": "string",
+      "description": "The daemon's own version (package.json)."
+    },
+    "http": {
+      "type": "boolean",
+      "description": "The Bureau (the web interface) is served on the TCP port; false in socket-only mode."
+    }
+  },
+  "required": [
+    "hameau",
+    "protocol",
+    "version",
+    "http"
+  ],
+  "additionalProperties": false,
+  "description": "GET /api/health: open to anyone on the machine, says nothing private.",
+  "definitions": {}
+}

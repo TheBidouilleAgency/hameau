@@ -1,0 +1,209 @@
+#!/usr/bin/env node
+// Hameau command line: install the Claude Code hooks, link this machine to a village.
+//
+//   node server/cli.ts hooks install|uninstall|status
+//   node server/cli.ts village login [url] [building name] --include <dir> [--exclude <dir>]
+//   node server/cli.ts village logout [link id]|status
+//   node server/cli.ts open [--print]        open the interface in the browser (one-time code)
+//   node server/cli.ts token rotate|path     new local token (ends every browser session)
+//   node server/cli.ts uninstall [--dry-run] [--yes]   remove everything Hameau put on the machine
+
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { HOOK_SCRIPT, SETTINGS_FILE, hooksInstalled, installHooks, uninstallHooks } from "./sources/install.ts";
+import { login, logout, readLinks, serverUrlMissing } from "./publish.ts";
+import { describeScope } from "../shared/scope.ts";
+import { TOKEN_FILE, writeToken } from "./auth.ts";
+import { SOCKET_FILE, socketAnswers } from "./socket.ts";
+import { cleanBuildingName, defaultBuildingName } from "./building.ts";
+import { checkVillageUrl } from "./village-url.ts";
+import { describe, runUninstall, uninstallPlan } from "./uninstall.ts";
+
+/** What /api/open may hand us to open: the daemon's loopback address, a one-time code, maybe an agent. */
+const OPEN_URL = /^http:\/\/127\.0\.0\.1:\d{1,5}\/#open=[A-Za-z0-9_-]{16,128}(&agent=[A-Za-z0-9%._~-]*)?$/;
+
+/**
+ * The page the browser opens: a private file (0600, in a fresh 0700 folder) that redirects to the
+ * interface with the one-time code. Like Jupyter: the code never appears on a command line, where
+ * `ps` would show it to every account of the machine while the browser starts.
+ */
+function writeOpenPage(target: string): string {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "hameau-open-"));
+  const file = path.join(dir, "ouvrir-hameau.html");
+  const href = JSON.stringify(target).replace(/</g, "\\u003c");
+  fs.writeFileSync(
+    file,
+    `<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Hameau</title>` +
+      `<script>location.replace(${href})</script><p>Ouverture de Hameau…</p>\n`,
+    { mode: 0o600 },
+  );
+  return file;
+}
+
+/**
+ * Asks the daemon for a one-time code over its Unix socket (only this user can connect: no token
+ * travels, and nothing is sent to whatever might listen on the TCP port) and returns the address
+ * to open.
+ */
+async function openAddress(socketPath = SOCKET_FILE): Promise<string> {
+  if (!fs.lstatSync(socketPath, { throwIfNoEntry: false })?.isSocket()) {
+    throw new Error(`Hameau ne répond pas (socket ${socketPath}) : lancez-le ou mettez-le à jour`);
+  }
+  const { status, body } = await new Promise<{ status: number; body: { code?: string; url?: string; error?: string } }>((resolve, reject) => {
+    const req = http.request({ socketPath, path: "/api/open", method: "POST", headers: { host: "localhost" }, timeout: 3_000 }, (res) => {
+      let text = "";
+      res.setEncoding("utf8");
+      res.on("data", (c) => (text += c));
+      res.on("end", () => {
+        let body = {};
+        try {
+          body = JSON.parse(text);
+        } catch {
+          /* not JSON */
+        }
+        resolve({ status: res.statusCode ?? 0, body });
+      });
+    });
+    req.on("timeout", () => req.destroy(new Error("délai dépassé")));
+    req.on("error", () => reject(new Error(`Hameau ne répond pas (socket ${socketPath}) : lancez-le ou mettez-le à jour`)));
+    req.end();
+  });
+  // Exactly the address the daemon built (its own port, not this shell's HAMEAU_PORT), and only a
+  // loopback address with a one-time code in its fragment.
+  if (status !== 200 || typeof body.url !== "string" || !OPEN_URL.test(body.url)) throw new Error(body.error ?? `le démon refuse (${status})`);
+  return body.url;
+}
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const SCRIPT = path.join(ROOT, "hooks", "hameau-hook.sh");
+
+const [group, cmd, ...args] = process.argv.slice(2);
+
+function fail(msg: string): never {
+  console.error(msg);
+  process.exit(1);
+}
+
+async function main() {
+  if (group === "hooks") {
+    if (cmd === "install") {
+      if (!fs.existsSync(SCRIPT)) fail(`script introuvable : ${SCRIPT}`);
+      fs.chmodSync(SCRIPT, 0o755);
+      const backup = installHooks(SCRIPT);
+      console.log(`Hooks Hameau ajoutés à ${SETTINGS_FILE} (les autres hooks sont conservés), script : ${HOOK_SCRIPT}`);
+      console.log(`Sauvegarde : ${backup}`);
+      console.log("Les sessions Claude Code déjà ouvertes les prendront au prochain démarrage.");
+      // The hook only talks to the daemon's socket: an older daemon (or none) gets nothing.
+      if (!(await socketAnswers(SOCKET_FILE))) {
+        console.log(`Attention : rien ne répond sur ${SOCKET_FILE}. Le hook ne parle qu'au socket du service : les événements sont perdus tant que Hameau n'est pas lancé à jour (npm run service:restart, qui installe aussi les hooks lui-même).`);
+      }
+      return;
+    }
+    if (cmd === "uninstall") {
+      console.log(uninstallHooks() ? `Hooks Hameau retirés de ${SETTINGS_FILE}.` : "Aucun hook Hameau installé.");
+      return;
+    }
+    if (cmd === "status") {
+      console.log(hooksInstalled() ? `installés (${SETTINGS_FILE})` : "non installés");
+      return;
+    }
+  }
+  if (group === "village") {
+    if (cmd === "login") {
+      // village login <url> [name…] --include <dir> [--include <dir>] [--exclude <dir>]
+      const include: string[] = [];
+      const exclude: string[] = [];
+      const rest: string[] = [];
+      for (let i = 0; i < args.length; i++) {
+        if (args[i] === "--include" && args[i + 1]) include.push(args[++i]!);
+        else if (args[i] === "--exclude" && args[i + 1]) exclude.push(args[++i]!);
+        else rest.push(args[i]!);
+      }
+      if (!include.length) fail("choisis les dossiers à publier : --include ~/dev/mon-projet (plusieurs possibles), --exclude pour en retirer");
+      const url = rest[0]?.includes("://") ? rest.shift()! : null;
+      if (!url) fail(serverUrlMissing(url)!);
+      const insecure = await checkVillageUrl(url);
+      if (insecure) fail(insecure);
+      // Never the host or account name by default: it is published.
+      await login(url, cleanBuildingName(rest.join(" ")) || defaultBuildingName(), { include, exclude }, (s) => console.log(s));
+      return;
+    }
+    if (cmd === "logout") {
+      logout(args[0]);
+      console.log(args[0] ? `Liaison ${args[0]} retirée.` : "Machine déliée de tous ses villages : le démon ne publie plus rien.");
+      return;
+    }
+    if (cmd === "status") {
+      const links = readLinks();
+      if (!links.length) console.log("non reliée (rien n'est publié)");
+      for (const l of links) console.log(`${l.id}  ${l.url}  « ${l.name} »  ${describeScope(l.scope)}`);
+      return;
+    }
+  }
+  if (group === "open") {
+    const address = await openAddress();
+    if (cmd === "--print" || !(process.platform === "darwin" || process.platform === "linux")) {
+      // Asked for, or no known opener: the code is single-use and dies in 60 s.
+      console.log(address);
+      return;
+    }
+    const page = writeOpenPage(address);
+    const opener = spawn(process.platform === "darwin" ? "open" : "xdg-open", [page], { stdio: "ignore" });
+    await new Promise<void>((resolve, reject) => {
+      opener.on("error", reject);
+      opener.on("exit", (code) => (code === 0 ? resolve() : reject(new Error(`impossible d'ouvrir le navigateur (code ${code}) : npm run open -- --print`))));
+    });
+    // The page holds a code that is dead in 60 s anyway: removed a bit after, without keeping this process.
+    spawn("/bin/sh", ["-c", 'sleep 60; rm -rf "$0"', path.dirname(page)], { detached: true, stdio: "ignore" }).unref();
+    console.log("Hameau s'ouvre dans le navigateur.");
+    return;
+  }
+  if (group === "token") {
+    if (cmd === "rotate") {
+      writeToken();
+      console.log(`Nouveau jeton local écrit dans ${TOKEN_FILE} (0600).`);
+      console.log("Les sessions ouvertes dans le navigateur sont fermées : rouvre Hameau avec `npm run open` (ou l'app).");
+      console.log("Les hooks et la commande `hameau` relisent le fichier à chaque appel : rien à faire de leur côté.");
+      return;
+    }
+    if (cmd === "path") {
+      console.log(TOKEN_FILE);
+      return;
+    }
+  }
+  if (group === "uninstall") {
+    const flags = new Set([cmd, ...args].filter(Boolean));
+    const steps = uninstallPlan(ROOT);
+    console.log(steps.length ? "Ce qui sera retiré :" : "");
+    console.log(describe(steps));
+    if (!steps.length) return;
+    console.log("Le dépôt lui-même, herdr et tes transcripts Claude Code (~/.claude/projects) ne sont pas touchés.");
+    console.log("Une machine reliée à un serveur d'équipe y reste listée : retire-la aussi depuis ce serveur.");
+    if (flags.has("--dry-run")) {
+      console.log("(--dry-run : rien n'a été retiré)");
+      return;
+    }
+    if (!flags.has("--yes")) {
+      // Never on a guess: without a terminal to ask, only an explicit --yes goes ahead.
+      if (!(process.stdin.isTTY && process.stdout.isTTY)) fail("pas de terminal pour confirmer : relance avec --yes pour tout retirer, ou --dry-run pour seulement voir la liste");
+      const rl = (await import("node:readline/promises")).createInterface({ input: process.stdin, output: process.stdout });
+      const answer = (await rl.question("Tout retirer ? [o/N] ")).trim().toLowerCase();
+      rl.close();
+      if (!["o", "oui", "y", "yes"].includes(answer)) {
+        console.log("Rien n'a été retiré.");
+        return;
+      }
+    }
+    const failed = runUninstall(steps);
+    if (failed) fail(`${failed} élément(s) n'ont pas pu être retirés (voir ci-dessus).`);
+    console.log("Hameau est désinstallé. Tu peux supprimer le dépôt.");
+    return;
+  }
+  fail("usage : cli.ts hooks install|uninstall|status — cli.ts village login <url> [nom]|logout|status — cli.ts open [--print] — cli.ts token rotate|path — cli.ts uninstall [--dry-run] [--yes]");
+}
+
+main().catch((e: Error) => fail(e.message));

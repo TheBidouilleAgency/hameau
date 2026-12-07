@@ -1,0 +1,203 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hameau.io/spec/schema/PublicBuilding.schema.json",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1,
+      "description": "Protocol version of this payload."
+    },
+    "name": {
+      "type": "string",
+      "description": "Display name chosen by its owner, e.g. \"L'atelier de Lou\"."
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/PublicAgent"
+      }
+    },
+    "at": {
+      "type": "number",
+      "description": "Daemon clock when the snapshot was taken (ms)."
+    }
+  },
+  "required": [
+    "v",
+    "name",
+    "agents",
+    "at"
+  ],
+  "additionalProperties": false,
+  "description": "One building (one daemon) as the village sees it. The server refuses unknown fields: bump `v` instead.",
+  "definitions": {
+    "PublicAgent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Random per-agent id, stable while it lives; never a session id or a pane id."
+        },
+        "first": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/definitions/AgentStatus"
+        },
+        "pinned": {
+          "type": "boolean"
+        },
+        "control": {
+          "$ref": "#/definitions/Control"
+        },
+        "activity": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/PublicActivity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Coarse activity for the icon above its head."
+        },
+        "context": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Context fill, 0..1, or null."
+        },
+        "interns": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "first": {
+                "type": "string"
+              },
+              "finished": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "id",
+              "first",
+              "finished"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "team": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Opaque team id (HMAC of the team name, never the name), when the agent belongs to a team."
+        },
+        "manager": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Public id of the orchestrator that pilots or watches it."
+        },
+        "ticket": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Ticket key found in the branch name (\"DEMO-137\"), only when the link has the option on."
+        },
+        "wait": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "$ref": "#/definitions/WaitKind"
+                },
+                "since": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "kind",
+                "since"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why it waits for a human and since when (ms). Same option."
+        },
+        "activeAt": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Last time the session did something (ms). Same option."
+        }
+      },
+      "required": [
+        "id",
+        "first",
+        "status",
+        "pinned",
+        "control",
+        "activity",
+        "context",
+        "interns"
+      ],
+      "additionalProperties": false
+    },
+    "AgentStatus": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "working",
+        "blocked",
+        "done",
+        "unknown"
+      ]
+    },
+    "Control": {
+      "type": "string",
+      "enum": [
+        "piloted",
+        "observed",
+        "free"
+      ],
+      "description": "How the orchestrator relates to a session, read from the missions board."
+    },
+    "PublicActivity": {
+      "type": "string",
+      "enum": [
+        "read",
+        "search",
+        "write",
+        "test",
+        "git",
+        "build",
+        "web",
+        "mcp",
+        "ask"
+      ]
+    },
+    "WaitKind": {
+      "type": "string",
+      "enum": [
+        "permission",
+        "decision",
+        "review"
+      ],
+      "description": "Why a session waits for a human: a permission, a decision (question, plan), a review of its work."
+    }
+  }
+}

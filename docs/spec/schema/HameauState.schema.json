@@ -1,0 +1,786 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hameau.io/spec/schema/HameauState.schema.json",
+  "type": "object",
+  "properties": {
+    "protocol": {
+      "type": "string",
+      "description": "PROTOCOL_VERSION of the daemon that sent this state."
+    },
+    "connected": {
+      "type": "boolean",
+      "description": "The terminal host is reachable (herdr's socket)."
+    },
+    "error": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "host": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "$ref": "#/definitions/SourceKind"
+            },
+            "version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind",
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "agents": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Agent"
+      }
+    },
+    "board": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/BoardRow"
+      }
+    },
+    "hooks": {
+      "type": "object",
+      "properties": {
+        "installed": {
+          "type": "boolean"
+        },
+        "lastEventAt": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "outdated": {
+          "type": "boolean",
+          "description": "A hook script installed by an older version (it doesn't use the daemon's socket): reinstall the hooks."
+        }
+      },
+      "required": [
+        "installed",
+        "lastEventAt"
+      ],
+      "additionalProperties": false,
+      "description": "Claude Code hooks: installed in ~/.claude/settings.json, last event received."
+    },
+    "village": {
+      "$ref": "#/definitions/VillageState",
+      "description": "The villages this machine publishes to, and a link in progress (code to enter)."
+    },
+    "home": {
+      "type": "string",
+      "description": "The user's home folder, to show and suggest folders as \"~/…\"."
+    },
+    "uploadsDir": {
+      "type": "string",
+      "description": "The folder attached files are kept in (HAMEAU_HOME/uploads, or ~/.cache/hameau/uploads): the interface previews an attachment only when its path is directly inside it."
+    },
+    "account": {
+      "$ref": "#/definitions/Account",
+      "description": "The account on the linked server, as it describes it (all null when not linked)."
+    },
+    "brand": {
+      "type": "string",
+      "description": "The name on the hamlet's signs."
+    },
+    "brandDefault": {
+      "type": "boolean",
+      "description": "No name chosen and no village building: `brand` is the default (\"Mon hameau\"), to translate."
+    },
+    "lang": {
+      "$ref": "#/definitions/Lang",
+      "description": "The interface language chosen on this machine, shared by every window (browser tabs, the desktop app); absent until someone chooses one. Local only: never published to a village."
+    },
+    "updatedAt": {
+      "type": [
+        "number",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "protocol",
+    "connected",
+    "error",
+    "host",
+    "agents",
+    "board",
+    "hooks",
+    "village",
+    "home",
+    "account",
+    "brand",
+    "updatedAt"
+  ],
+  "additionalProperties": false,
+  "description": "What the daemon streams to the local front end over SSE.",
+  "definitions": {
+    "SourceKind": {
+      "type": "string",
+      "enum": [
+        "herdr",
+        "hooks"
+      ],
+      "description": "Where an agent comes from: a terminal host we can drive, or hooks only (read-only)."
+    },
+    "Agent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Stable while the agent lives: \"herdr:<pane>\" or \"session:<claude session id>\"."
+        },
+        "source": {
+          "$ref": "#/definitions/SourceKind"
+        },
+        "sessionId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Claude Code session id (its transcript file name), when known."
+        },
+        "first": {
+          "type": "string",
+          "description": "First name given by Hameau, and the roster key it is stored under."
+        },
+        "nameKey": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "description": "Mission title, else the agent's name or terminal title."
+        },
+        "subtitle": {
+          "type": "string",
+          "description": "Live terminal title, shown under the name."
+        },
+        "status": {
+          "$ref": "#/definitions/AgentStatus"
+        },
+        "pinned": {
+          "type": "boolean",
+          "description": "An orchestrator: pinned at the top, sits in the HQ."
+        },
+        "control": {
+          "$ref": "#/definitions/Control"
+        },
+        "managerId": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Id of the orchestrator that pilots or watches it."
+        },
+        "team": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Its team: an orchestrator and the sessions it pilots or watches (declared, see `hameau`)."
+        },
+        "mission": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/Mission"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "meta": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/ConversationMeta"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "interns": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Subagent"
+          },
+          "description": "Its subagents (\"stagiaires\") at work, plus those just done."
+        },
+        "group": {
+          "type": "object",
+          "properties": {
+            "key": {
+              "type": "string"
+            },
+            "label": {
+              "type": "string"
+            },
+            "order": {
+              "type": "number"
+            }
+          },
+          "required": [
+            "key",
+            "label",
+            "order"
+          ],
+          "additionalProperties": false,
+          "description": "Agents of the same group sit together (a herdr space, a project…)."
+        },
+        "place": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Human-readable location in its host, e.g. \"Mon space › tab 2\"."
+        },
+        "cwd": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "caps": {
+          "$ref": "#/definitions/Caps"
+        },
+        "readOnly": {
+          "type": "string",
+          "description": "Why it can't be driven, when its caps are off: shown instead of the reply box."
+        },
+        "readOnlyCode": {
+          "type": "string",
+          "const": "host",
+          "description": "The same reason as a stable code, for the interface to translate (\"host\": started outside a host Hameau drives; the plan never locks anything since HAM-18)."
+        },
+        "activeAt": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "Last activity reported by the hooks (ms), if any."
+        },
+        "ticket": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Ticket key read from the git branch of its folder (\"DEMO-137\"), if any: the first of `tickets`."
+        },
+        "tickets": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Every key the branch may stand for (shared/ticket.ts, ticketKeysOf), for the allow-list; never published as is."
+        },
+        "wait": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "$ref": "#/definitions/WaitKind"
+                },
+                "since": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "kind",
+                "since"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Why it waits for a human and since when; null when it does not (piloted sessions never do)."
+        }
+      },
+      "required": [
+        "id",
+        "source",
+        "sessionId",
+        "first",
+        "nameKey",
+        "name",
+        "subtitle",
+        "status",
+        "pinned",
+        "control",
+        "managerId",
+        "team",
+        "mission",
+        "meta",
+        "interns",
+        "group",
+        "place",
+        "cwd",
+        "caps",
+        "activeAt"
+      ],
+      "additionalProperties": false
+    },
+    "AgentStatus": {
+      "type": "string",
+      "enum": [
+        "idle",
+        "working",
+        "blocked",
+        "done",
+        "unknown"
+      ]
+    },
+    "Control": {
+      "type": "string",
+      "enum": [
+        "piloted",
+        "observed",
+        "free"
+      ],
+      "description": "How the orchestrator relates to a session, read from the missions board."
+    },
+    "Mission": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "fields": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      },
+      "required": [
+        "title",
+        "fields"
+      ],
+      "additionalProperties": false,
+      "description": "A row of the missions board; `fields` keeps the column order."
+    },
+    "ConversationMeta": {
+      "type": "object",
+      "properties": {
+        "sessionId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "hasTranscript": {
+          "type": "boolean"
+        },
+        "last": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "assistant"
+                  ]
+                },
+                "text": {
+                  "type": "string"
+                },
+                "ts": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "kind",
+                "text",
+                "ts"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "doing": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Its last tool call, e.g. \"Bash · Run the tests\", or \"rédige\"."
+        },
+        "context": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "used": {
+                  "type": "number"
+                },
+                "max": {
+                  "type": "number"
+                },
+                "compactedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "used",
+                "max",
+                "compactedAt"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Context fill at its last turn (max is an estimate: 200k, or 1M past 200k)."
+        }
+      },
+      "required": [
+        "sessionId",
+        "hasTranscript",
+        "last"
+      ],
+      "additionalProperties": false
+    },
+    "Subagent": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "first": {
+          "type": "string",
+          "description": "First name given by Hameau (roster key `sub:<id>`)."
+        },
+        "type": {
+          "type": "string",
+          "description": "e.g. \"my-plugin:my-plugin-fixer\", \"Explore\", \"general-purpose\"."
+        },
+        "description": {
+          "type": "string"
+        },
+        "depth": {
+          "type": "number",
+          "description": "1 = spawned by the session itself, 2 = by one of its subagents…"
+        },
+        "background": {
+          "type": "boolean"
+        },
+        "startedAt": {
+          "type": "number"
+        },
+        "lastActivityAt": {
+          "type": "number"
+        },
+        "finished": {
+          "type": "boolean",
+          "description": "Done: kept a few seconds so the UI can show it leave."
+        },
+        "doing": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Its last tool call, e.g. \"Bash · Run the tests\"."
+        }
+      },
+      "required": [
+        "id",
+        "first",
+        "type",
+        "description",
+        "depth",
+        "background",
+        "startedAt",
+        "lastActivityAt",
+        "finished",
+        "doing"
+      ],
+      "additionalProperties": false,
+      "description": "A subagent (\"stagiaire\") spawned by a Claude session (Agent / Task tool)."
+    },
+    "Caps": {
+      "type": "object",
+      "properties": {
+        "prompt": {
+          "type": "boolean",
+          "description": "Send a message."
+        },
+        "keys": {
+          "type": "boolean",
+          "description": "Send keys (Esc, Enter, a numbered option)."
+        },
+        "terminal": {
+          "type": "boolean",
+          "description": "Read its terminal screen."
+        },
+        "focus": {
+          "type": "boolean",
+          "description": "Bring its terminal to the front in the host."
+        }
+      },
+      "required": [
+        "prompt",
+        "keys",
+        "terminal",
+        "focus"
+      ],
+      "additionalProperties": false,
+      "description": "What the daemon can do with an agent; the UI hides what is missing."
+    },
+    "WaitKind": {
+      "type": "string",
+      "enum": [
+        "permission",
+        "decision",
+        "review"
+      ],
+      "description": "Why a session waits for a human: a permission, a decision (question, plan), a review of its work."
+    },
+    "BoardRow": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string"
+        },
+        "team": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Team of the mission, when declared."
+        }
+      },
+      "required": [
+        "title",
+        "status"
+      ],
+      "additionalProperties": false,
+      "description": "A mission not finished yet, for the orchestrator's whiteboard."
+    },
+    "VillageState": {
+      "type": "object",
+      "properties": {
+        "links": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string",
+                "description": "Building name shown in that village."
+              },
+              "scope": {
+                "$ref": "#/definitions/Scope"
+              },
+              "direct": {
+                "type": "boolean",
+                "description": "Also sends the ticket key, the wait and the last activity of each agent (off by default)."
+              },
+              "costs": {
+                "type": "boolean",
+                "description": "The developer agreed to the option's current wording, which includes consumption numbers per ticket. False for an option turned on before that wording: no number is sent until re-confirmed."
+              },
+              "refused": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "HTTP status of the last publish the village refused (400, 401…), until one goes through."
+              },
+              "published": {
+                "type": "number",
+                "description": "Agents published there right now."
+              },
+              "insecure": {
+                "type": "boolean",
+                "const": true,
+                "description": "An http:// address that isn't local: nothing is sent there (token and snapshots would go in clear)."
+              },
+              "personalName": {
+                "type": "boolean",
+                "const": true,
+                "description": "The name is the host or account name older versions suggested: it is published, the settings say so."
+              }
+            },
+            "required": [
+              "id",
+              "url",
+              "name",
+              "scope",
+              "direct",
+              "costs",
+              "refused",
+              "published"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "pending": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "uri": {
+                  "type": "string"
+                },
+                "url": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "code",
+                "uri",
+                "url",
+                "name",
+                "expiresAt"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A link in progress: the code to enter on the site."
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Why the last link attempt failed, if it did."
+        },
+        "errorCode": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The same as a stable code when there is one (\"codeExpired\"), for the interface to translate."
+        }
+      },
+      "required": [
+        "links",
+        "pending",
+        "error"
+      ],
+      "additionalProperties": false,
+      "description": "The villages this machine publishes to, each with its scope (shared/scope.ts)."
+    },
+    "Scope": {
+      "type": "object",
+      "properties": {
+        "include": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "exclude": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "include",
+        "exclude"
+      ],
+      "additionalProperties": false
+    },
+    "Account": {
+      "type": "object",
+      "properties": {
+        "login": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The account's name on the server."
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A short label the server chooses (one line, at most 60 characters), shown as is."
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The account's page on the server (https://), shown as a link."
+        },
+        "checkedAt": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "login",
+        "label",
+        "url",
+        "checkedAt"
+      ],
+      "additionalProperties": false,
+      "description": "The account on the linked server, as that server describes it in GET /v1/me (cached for offline use). Shown only: Hameau never locks anything on it. All null when no server is linked or none says."
+    },
+    "Lang": {
+      "type": "string",
+      "enum": [
+        "fr",
+        "en"
+      ]
+    }
+  }
+}

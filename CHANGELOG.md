@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to Hameau. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
+versions follow [Semantic Versioning](https://semver.org/). The protocol has its own versions:
+see [docs/spec/README.md](docs/spec/README.md).
+
+## [Unreleased]
+
+## [0.6.0] - 2026-12-07
+
+First public release, under the Apache-2.0 license.
+
+### Added
+
+- The daemon: sees every Claude Code session of the machine through its hooks, and drives the ones running in
+  [herdr](https://herdr.dev) (reply, interrupt, read the screen, hire a new session). herdr is optional.
+- The Bureau, a web interface in 3D served by the daemon on `127.0.0.1:7420`: who works, who waits for you,
+  full conversations, subagents, missions.
+- The protocol, versioned and specified in `docs/spec/` (declarations 1.0, local API 1.0, publication 1.0), with
+  JSON Schemas generated from `shared/protocol.ts` and a conformance suite (`npm run conformance`).
+- `hameau` command: `mission`, `forget`, `whoami`, `open`, `status`, `link`.
+- Socket-only mode (`HAMEAU_HTTP=off`): no TCP port, no Bureau.
+- A release archive (`hameau-<version>.tar.gz`) that installs with Node 24 alone: the Bureau built, the
+  notices of what it bundles in `THIRD_PARTY_NOTICES.txt`.
+- macOS and Linux only (`"os"` in package.json); Windows is not supported.
+- Optional publication to a team server the person chooses (`hameau link <url>`). No server by default: nothing
+  leaves the machine until then.

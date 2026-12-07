@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hameau.io/spec/schema/MeResponse.schema.json",
+  "type": "object",
+  "properties": {
+    "login": {
+      "type": "string",
+      "description": "The account's name on the server."
+    },
+    "account": {
+      "type": "object",
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "url": {
+          "type": "string"
+        }
+      },
+      "additionalProperties": false,
+      "description": "Shown as is in the Bureau (Account)."
+    },
+    "ticketPrefixes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Ticket prefixes (Jira project keys) the server accepts; none: no ticket is ever sent."
+    },
+    "costs": {
+      "type": "number",
+      "const": 1,
+      "description": "Version of POST /v1/costs the server accepts (only 1 exists); absent: no consumption is sent."
+    },
+    "validUntil": {
+      "type": "number",
+      "description": "Until when this answer may be used offline (ms); the daemon caps it at 7 days."
+    }
+  },
+  "additionalProperties": false,
+  "description": "GET /v1/me with the device token: what the server says about the account and what it accepts.",
+  "definitions": {}
+}

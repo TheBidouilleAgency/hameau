@@ -1,0 +1,64 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hameau.io/spec/schema/PublicCosts.schema.json",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "days": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/PublicCostDay"
+      }
+    }
+  },
+  "required": [
+    "v",
+    "days"
+  ],
+  "additionalProperties": false,
+  "description": "POST /v1/costs — body: PublicCosts, same Bearer token. Sent only to a village that says `costs` in /v1/me.",
+  "definitions": {
+    "PublicCostDay": {
+      "type": "object",
+      "properties": {
+        "ticket": {
+          "type": "string",
+          "description": "Ticket key (\"DEMO-137\"), only for a prefix the village accepts."
+        },
+        "day": {
+          "type": "string",
+          "description": "UTC day, \"YYYY-MM-DD\"."
+        },
+        "cents": {
+          "type": "number",
+          "description": "API-equivalent amount in US cents, rounded, for the tokens whose model has a known price."
+        },
+        "unpriced": {
+          "type": "number",
+          "description": "Tokens of models with no known price (their amount is not in `cents`)."
+        },
+        "tokens": {
+          "type": "number",
+          "description": "Every token: input, output, cache writes and cache reads."
+        },
+        "minutes": {
+          "type": "number",
+          "description": "Active minutes (server/costs.ts, activeIntervals): time an agent was working, not time a session sat open."
+        }
+      },
+      "required": [
+        "ticket",
+        "day",
+        "cents",
+        "unpriced",
+        "tokens",
+        "minutes"
+      ],
+      "additionalProperties": false,
+      "description": "What the agents of this machine consumed on one ticket, one day: numbers only. Never per session, never a model name, nothing from the conversation. Running totals: the machine re-sends the whole figure of a day each time, and the village replaces its previous figure for that day (no addition)."
+    }
+  }
+}

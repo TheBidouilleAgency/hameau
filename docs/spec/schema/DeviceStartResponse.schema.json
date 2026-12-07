@@ -1,0 +1,39 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hameau.io/spec/schema/DeviceStartResponse.schema.json",
+  "type": "object",
+  "properties": {
+    "device_code": {
+      "type": "string"
+    },
+    "user_code": {
+      "type": "string",
+      "description": "The code the person types on the server's page."
+    },
+    "verification_uri": {
+      "type": "string",
+      "description": "https:// (or the server's own origin on loopback while developing)."
+    },
+    "verification_uri_complete": {
+      "type": "string"
+    },
+    "interval": {
+      "type": "number",
+      "description": "Seconds between two polls (the daemon waits at least 2)."
+    },
+    "expires_in": {
+      "type": "number",
+      "description": "Seconds the code stays valid."
+    }
+  },
+  "required": [
+    "device_code",
+    "user_code",
+    "verification_uri",
+    "interval",
+    "expires_in"
+  ],
+  "additionalProperties": false,
+  "description": "POST /v1/device/start (no body): the server starts a device authorization (RFC 8628).",
+  "definitions": {}
+}

@@ -1,0 +1,7 @@
+3D assets used by the Bureau view (all CC0 1.0, public domain):
+
+- furniture/: KayKit Furniture Bits 1.0 by Kay Lousberg (www.kaylousberg.com)
+  https://github.com/KayKit-Game-Assets/KayKit-Furniture-Bits-1.0
+- mannequin.glb: Universal Animation Library by Quaternius (quaternius.com),
+  reduced to 7 clips (Idle, Idle_Talking, Walk, Sitting_Enter/Exit/Idle/Talking)
+  and quantized with gltf-transform.

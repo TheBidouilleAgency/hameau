@@ -1,0 +1,76 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hameau.io/spec/schema/DeclareRequest.schema.json",
+  "type": "object",
+  "properties": {
+    "session": {
+      "type": "string",
+      "description": "Claude Code session id (CLAUDE_CODE_SESSION_ID), 8 to 64 hex digits and dashes."
+    },
+    "role": {
+      "type": "string",
+      "description": "\"orchestrator\" (also \"orchestrateur\") or \"agent\"."
+    },
+    "team": {
+      "type": "string",
+      "description": "Team name, at most 40 characters."
+    },
+    "control": {
+      "type": "string",
+      "description": "\"piloted\", \"observed\" or \"free\" (French spellings accepted)."
+    },
+    "manager": {
+      "type": "string",
+      "description": "Session id of the session that pilots or watches this one."
+    },
+    "title": {
+      "type": "string",
+      "description": "Mission title, at most 120 characters."
+    },
+    "status": {
+      "type": "string",
+      "description": "Mission status, at most 120 characters."
+    },
+    "link": {
+      "type": "string",
+      "description": "http(s):// link of the mission, at most 300 characters."
+    },
+    "fields": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      },
+      "description": "Up to 12 extra fields shown with the mission (key at most 40, value at most 200 characters)."
+    },
+    "clear_mission": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "const": "1"
+        }
+      ],
+      "description": "Forget the mission (true, or \"1\" in a form)."
+    },
+    "forget": {
+      "anyOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "string",
+          "const": "1"
+        }
+      ],
+      "description": "Forget everything this session declared (true, or \"1\" in a form)."
+    }
+  },
+  "required": [
+    "session"
+  ],
+  "additionalProperties": false,
+  "description": "A session tells the daemon what it is. Every key is optional; an empty string clears it; unknown or invalid values are ignored. Sent as JSON, or as a form (`field` repeated as `Key=Value`).",
+  "definitions": {}
+}

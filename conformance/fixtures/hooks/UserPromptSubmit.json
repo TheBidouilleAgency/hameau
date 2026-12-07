@@ -1,0 +1,1 @@
+{ "session_id": "{{session}}", "hook_event_name": "UserPromptSubmit", "cwd": "{{cwd}}", "prompt": "Run the tests and fix what fails" }

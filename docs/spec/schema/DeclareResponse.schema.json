@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hameau.io/spec/schema/DeclareResponse.schema.json",
+  "type": "object",
+  "properties": {
+    "ok": {
+      "type": "boolean",
+      "const": true
+    },
+    "changed": {
+      "type": "boolean",
+      "description": "Something changed (the state is pushed again)."
+    }
+  },
+  "required": [
+    "ok",
+    "changed"
+  ],
+  "additionalProperties": false,
+  "definitions": {}
+}

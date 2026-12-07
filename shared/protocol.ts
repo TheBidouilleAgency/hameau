@@ -1,0 +1,503 @@
+import type { Scope } from "./scope.ts";
+
+// Hameau's protocol: what the daemon tells every client (the local Bureau, a native app, a tool such
+// as an orchestrator) and, trimmed down, what it publishes to a team server. Nothing here knows about
+// herdr panes or tabs: a source (herdr, Claude Code hooks) turns its own world into these agents.
+//
+// This file is the source of truth of the specs in docs/spec/ and of their JSON Schemas
+// (docs/spec/schema/, `npm run spec:gen`; `npm run spec:check` fails when they drift apart).
+
+/**
+ * Version of the local protocol (declarations and the daemon's local API), "MAJOR.MINOR".
+ * A field or a route added: minor. A field or a route removed, renamed or changed in meaning: major.
+ * See docs/spec/README.md, "Versions".
+ */
+export const PROTOCOL_VERSION = "1.0";
+
+/** GET /api/health: open to anyone on the machine, says nothing private. */
+export interface HealthResponse {
+  hameau: true;
+  /** PROTOCOL_VERSION. */
+  protocol: string;
+  /** The daemon's own version (package.json). */
+  version: string;
+  /** The Bureau (the web interface) is served on the TCP port; false in socket-only mode. */
+  http: boolean;
+}
+
+export type AgentStatus = "idle" | "working" | "blocked" | "done" | "unknown";
+
+/** How the orchestrator relates to a session, read from the missions board. */
+export type Control = "piloted" | "observed" | "free";
+
+/** The interface's languages. */
+export const LANGS = ["fr", "en"] as const;
+export type Lang = (typeof LANGS)[number];
+export const isLang = (v: unknown): v is Lang => v === "fr" || v === "en";
+
+/** Where an agent comes from: a terminal host we can drive, or hooks only (read-only). */
+export type SourceKind = "herdr" | "hooks";
+
+/** What the daemon can do with an agent; the UI hides what is missing. */
+export interface Caps {
+  /** Send a message. */
+  prompt: boolean;
+  /** Send keys (Esc, Enter, a numbered option). */
+  keys: boolean;
+  /** Read its terminal screen. */
+  terminal: boolean;
+  /** Bring its terminal to the front in the host. */
+  focus: boolean;
+}
+
+export interface Agent {
+  /** Stable while the agent lives: "herdr:<pane>" or "session:<claude session id>". */
+  id: string;
+  source: SourceKind;
+  /** Claude Code session id (its transcript file name), when known. */
+  sessionId: string | null;
+  /** First name given by Hameau, and the roster key it is stored under. */
+  first: string;
+  nameKey: string;
+  /** Mission title, else the agent's name or terminal title. */
+  name: string;
+  /** Live terminal title, shown under the name. */
+  subtitle: string;
+  status: AgentStatus;
+  /** An orchestrator: pinned at the top, sits in the HQ. */
+  pinned: boolean;
+  control: Control;
+  /** Id of the orchestrator that pilots or watches it. */
+  managerId: string | null;
+  /** Its team: an orchestrator and the sessions it pilots or watches (declared, see `hameau`). */
+  team: string | null;
+  mission: Mission | null;
+  meta: ConversationMeta | null;
+  /** Its subagents ("stagiaires") at work, plus those just done. */
+  interns: Subagent[];
+  /** Agents of the same group sit together (a herdr space, a project…). */
+  group: { key: string; label: string; order: number };
+  /** Human-readable location in its host, e.g. "Mon space › tab 2". */
+  place: string | null;
+  cwd: string | null;
+  caps: Caps;
+  /** Why it can't be driven, when its caps are off: shown instead of the reply box. */
+  readOnly?: string;
+  /** The same reason as a stable code, for the interface to translate ("host": started outside a
+   * host Hameau drives; the plan never locks anything since HAM-18). */
+  readOnlyCode?: "host";
+  /** Last activity reported by the hooks (ms), if any. */
+  activeAt: number | null;
+  /** Ticket key read from the git branch of its folder ("DEMO-137"), if any: the first of `tickets`. */
+  ticket?: string | null;
+  /** Every key the branch may stand for (shared/ticket.ts, ticketKeysOf), for the allow-list; never published as is. */
+  tickets?: string[];
+  /** Why it waits for a human and since when; null when it does not (piloted sessions never do). */
+  wait?: { kind: WaitKind; since: number } | null;
+}
+
+/** Why a session waits for a human: a permission, a decision (question, plan), a review of its work. */
+export type WaitKind = "permission" | "decision" | "review";
+
+/** A mission not finished yet, for the orchestrator's whiteboard. */
+export interface BoardRow {
+  title: string;
+  status: string;
+  /** Team of the mission, when declared. */
+  team?: string | null;
+}
+
+/**
+ * GET /api/status: a short summary for `hameau status` and for tools that check an install. Nothing
+ * a client could not read in the state, minus the details.
+ */
+export interface StatusResponse {
+  hameau: true;
+  /** PROTOCOL_VERSION. */
+  protocol: string;
+  /** The daemon's own version. */
+  version: string;
+  /** The Bureau on 127.0.0.1:`port`; false in socket-only mode (HAMEAU_HTTP=off), `port` then null. */
+  http: boolean;
+  port: number | null;
+  /** The daemon's Unix socket. */
+  socket: string;
+  /** The terminal host (herdr): reachable or not. Without it, sessions show from their hooks, read-only. */
+  herdr: { connected: boolean; version: string | null };
+  /** Claude Code hooks installed in ~/.claude/settings.json, an outdated script, the last event (ms). */
+  hooks: { installed: boolean; outdated: boolean; lastEventAt: number | null };
+  /** Agents seen now, by status, and how many can only be watched (hooks only). */
+  agents: { total: number; working: number; blocked: number; done: number; idle: number; readOnly: number };
+  /** Team servers this machine is linked to (none by default). */
+  servers: { url: string; name: string; published: number; refused: number | null }[];
+}
+
+/** What the daemon streams to the local front end over SSE. */
+export interface HameauState {
+  /** PROTOCOL_VERSION of the daemon that sent this state. */
+  protocol: string;
+  /** The terminal host is reachable (herdr's socket). */
+  connected: boolean;
+  error: string | null;
+  host: { kind: SourceKind; version: string | null } | null;
+  agents: Agent[];
+  board: BoardRow[];
+  /** Claude Code hooks: installed in ~/.claude/settings.json, last event received. */
+  hooks: {
+    installed: boolean;
+    lastEventAt: number | null;
+    /** A hook script installed by an older version (it doesn't use the daemon's socket): reinstall the hooks. */
+    outdated?: boolean;
+  };
+  /** The villages this machine publishes to, and a link in progress (code to enter). */
+  village: VillageState;
+  /** The user's home folder, to show and suggest folders as "~/…". */
+  home: string;
+  /**
+   * The folder attached files are kept in (HAMEAU_HOME/uploads, or ~/.cache/hameau/uploads): the
+   * interface previews an attachment only when its path is directly inside it.
+   */
+  uploadsDir?: string;
+  /** The account on the linked server, as it describes it (all null when not linked). */
+  account: Account;
+  /** The name on the hamlet's signs. */
+  brand: string;
+  /** No name chosen and no village building: `brand` is the default ("Mon hameau"), to translate. */
+  brandDefault?: boolean;
+  /**
+   * The interface language chosen on this machine, shared by every window (browser tabs, the desktop
+   * app); absent until someone chooses one. Local only: never published to a village.
+   */
+  lang?: Lang;
+  updatedAt: number | null;
+}
+
+/**
+ * The account on the linked server, as that server describes it in GET /v1/me (cached for offline use).
+ * Shown only: Hameau never locks anything on it. All null when no server is linked or none says.
+ */
+export interface Account {
+  /** The account's name on the server. */
+  login: string | null;
+  /** A short label the server chooses (one line, at most 60 characters), shown as is. */
+  label: string | null;
+  /** The account's page on the server (https://), shown as a link. */
+  url: string | null;
+  checkedAt: number | null;
+}
+
+/** The villages this machine publishes to, each with its scope (shared/scope.ts). */
+export interface VillageState {
+  links: {
+    id: string;
+    url: string;
+    /** Building name shown in that village. */
+    name: string;
+    scope: Scope;
+    /** Also sends the ticket key, the wait and the last activity of each agent (off by default). */
+    direct: boolean;
+    /**
+     * The developer agreed to the option's current wording, which includes consumption numbers per
+     * ticket. False for an option turned on before that wording: no number is sent until re-confirmed.
+     */
+    costs: boolean;
+    /** HTTP status of the last publish the village refused (400, 401…), until one goes through. */
+    refused: number | null;
+    /** Agents published there right now. */
+    published: number;
+    /** An http:// address that isn't local: nothing is sent there (token and snapshots would go in clear). */
+    insecure?: true;
+    /** The name is the host or account name older versions suggested: it is published, the settings say so. */
+    personalName?: true;
+  }[];
+  /** A link in progress: the code to enter on the site. */
+  pending: { code: string; uri: string; url: string; name: string; expiresAt: number } | null;
+  /** Why the last link attempt failed, if it did. */
+  error: string | null;
+  /** The same as a stable code when there is one ("codeExpired"), for the interface to translate. */
+  errorCode?: string | null;
+}
+
+export type Action =
+  | { action: "prompt"; agent: string; text: string }
+  | { action: "keys"; agent: string; keys: string[] }
+  | { action: "focus"; agent: string }
+  /** Hameau's own first name for an agent (roster key). */
+  | { action: "set_name"; key: string; name: string }
+  /** The user opened this "done" agent: show it idle until it changes state. */
+  | { action: "mark_seen"; agent: string }
+  /** Start a new Claude Code session in the host (needs a host that can spawn). */
+  | { action: "hire"; cwd: string; name?: string; prompt?: string }
+  /** Add or remove Hameau's Claude Code hooks (the user asked for it in the UI). */
+  | { action: "hooks"; install: boolean }
+  /** Link this machine to a team server (its address is required): starts the code flow, see HameauState.village.pending. */
+  | { action: "village_login"; url: string; name?: string | null; scope: Scope }
+  /** Stop publishing to one village. */
+  | { action: "village_logout"; link: string }
+  /** Change which folders' agents a village may see. */
+  | { action: "village_scope"; link: string; scope: Scope }
+  /** "Déconnecter tous les navigateurs": a new local token, every browser session ends. */
+  | { action: "rotate_token" }
+  /** Renames the building in one village. */
+  | { action: "village_rename"; link: string; name: string }
+  /** Turn on or off sending ticket keys, waits and consumption numbers to one village (on also confirms the consumption numbers). */
+  | { action: "village_direct"; link: string; direct: boolean }
+  /** The name on the hamlet's signs (empty: back to the default). */
+  | { action: "set_brand"; name: string }
+  /** The interface language, for every window of this machine (HameauState.lang). */
+  | { action: "set_lang"; lang: Lang };
+
+// ---------------------------------------------------------------------------
+// Conversations (Claude Code transcripts)
+// ---------------------------------------------------------------------------
+
+export interface ToolCall {
+  name: string;
+  summary: string;
+  error?: boolean;
+}
+
+export type ChatItem =
+  /** `images`: images pasted directly in the terminal (not viewable from here). */
+  | { kind: "user"; id: string; ts: string; text: string; images?: number }
+  | { kind: "assistant"; id: string; ts: string; text: string }
+  | { kind: "tools"; id: string; ts: string; tools: ToolCall[] }
+  | { kind: "event"; id: string; ts: string; text: string }
+  /** Inline marker in the thread, e.g. the context was compacted. */
+  | { kind: "notice"; id: string; ts: string; text: string; code?: "compacted" };
+
+/** A subagent ("stagiaire") spawned by a Claude session (Agent / Task tool). */
+export interface Subagent {
+  id: string;
+  /** First name given by Hameau (roster key `sub:<id>`). */
+  first: string;
+  /** e.g. "my-plugin:my-plugin-fixer", "Explore", "general-purpose". */
+  type: string;
+  description: string;
+  /** 1 = spawned by the session itself, 2 = by one of its subagents… */
+  depth: number;
+  background: boolean;
+  startedAt: number;
+  lastActivityAt: number;
+  /** Done: kept a few seconds so the UI can show it leave. */
+  finished: boolean;
+  /** Its last tool call, e.g. "Bash · Run the tests". */
+  doing: string | null;
+}
+
+export interface ConversationMeta {
+  sessionId: string | null;
+  hasTranscript: boolean;
+  last: { kind: "user" | "assistant"; text: string; ts: string } | null;
+  /** Its last tool call, e.g. "Bash · Run the tests", or "rédige". */
+  doing?: string | null;
+  /** Context fill at its last turn (max is an estimate: 200k, or 1M past 200k). */
+  context?: { used: number; max: number; compactedAt: string | null } | null;
+}
+
+export interface ConversationResponse {
+  rev: number;
+  unchanged?: boolean;
+  items?: ChatItem[];
+}
+
+/** A row of the missions board; `fields` keeps the column order. */
+export interface Mission {
+  title: string;
+  fields: [string, string][];
+}
+
+/** Numbered options detected on a blocked agent's screen. */
+export interface ChoicesResponse {
+  question: string | null;
+  options: { key: string; label: string }[];
+}
+
+export type ReadFormat = "text" | "ansi";
+
+/** Response of GET /api/read. `cols`/`rows` is the terminal's real size. */
+export interface ReadResponse {
+  text: string;
+  cols: number | null;
+  rows: number | null;
+}
+
+// ---------------------------------------------------------------------------
+// The village: what a daemon publishes to the shared server (one-way, daemon -> server).
+// Deliberately thin: no mission titles, repositories, paths, messages or terminal output.
+// ---------------------------------------------------------------------------
+
+export interface PublicAgent {
+  /** Random per-agent id, stable while it lives; never a session id or a pane id. */
+  id: string;
+  first: string;
+  status: AgentStatus;
+  pinned: boolean;
+  control: Control;
+  /** Coarse activity for the icon above its head. */
+  activity: PublicActivity | null;
+  /** Context fill, 0..1, or null. */
+  context: number | null;
+  interns: { id: string; first: string; finished: boolean }[];
+  /** Opaque team id (HMAC of the team name, never the name), when the agent belongs to a team. */
+  team?: string | null;
+  /** Public id of the orchestrator that pilots or watches it. */
+  manager?: string | null;
+  /** Ticket key found in the branch name ("DEMO-137"), only when the link has the option on. */
+  ticket?: string | null;
+  /** Why it waits for a human and since when (ms). Same option. */
+  wait?: { kind: WaitKind; since: number } | null;
+  /** Last time the session did something (ms). Same option. */
+  activeAt?: number | null;
+}
+
+export const PUBLIC_ACTIVITIES = ["read", "search", "write", "test", "git", "build", "web", "mcp", "ask"] as const;
+export type PublicActivity = (typeof PUBLIC_ACTIVITIES)[number];
+
+/** One building (one daemon) as the village sees it. The server refuses unknown fields: bump `v` instead. */
+export interface PublicBuilding {
+  /** Protocol version of this payload. */
+  v: 1;
+  /** Display name chosen by its owner, e.g. "L'atelier de Lou". */
+  name: string;
+  agents: PublicAgent[];
+  /** Daemon clock when the snapshot was taken (ms). */
+  at: number;
+}
+
+/** POST /v1/building — body: PublicBuilding, header: Authorization: Bearer <device token>. */
+export const PUBLISH_PATH = "/v1/building";
+/** Limits the server enforces (and the daemon respects). */
+export const PUBLISH_LIMITS = { maxAgents: 64, maxInterns: 16, maxNameLength: 40, maxFirstLength: 24, minIntervalMs: 3_000, maxBodyBytes: 32 * 1024 } as const;
+
+/**
+ * What the agents of this machine consumed on one ticket, one day: numbers only. Never per session,
+ * never a model name, nothing from the conversation. Running totals: the machine re-sends the whole
+ * figure of a day each time, and the village replaces its previous figure for that day (no addition).
+ */
+export interface PublicCostDay {
+  /** Ticket key ("DEMO-137"), only for a prefix the village accepts. */
+  ticket: string;
+  /** UTC day, "YYYY-MM-DD". */
+  day: string;
+  /** API-equivalent amount in US cents, rounded, for the tokens whose model has a known price. */
+  cents: number;
+  /** Tokens of models with no known price (their amount is not in `cents`). */
+  unpriced: number;
+  /** Every token: input, output, cache writes and cache reads. */
+  tokens: number;
+  /** Active minutes (server/costs.ts, activeIntervals): time an agent was working, not time a session sat open. */
+  minutes: number;
+}
+
+/** POST /v1/costs — body: PublicCosts, same Bearer token. Sent only to a village that says `costs` in /v1/me. */
+export interface PublicCosts {
+  v: 1;
+  days: PublicCostDay[];
+}
+
+export const COSTS_PATH = "/v1/costs";
+/**
+ * Limits the server enforces (and the daemon respects). `windowDays`: a machine sends today and the
+ * days before, up to this many in all (UTC); the village keeps its per-machine figure that long.
+ */
+export const COST_LIMITS = { maxDays: 100, windowDays: 7, maxCents: 500_000, maxTokens: 5_000_000_000, maxMinutes: 1440, minIntervalMs: 60_000, maxBodyBytes: 16 * 1024 } as const;
+
+// ---------------------------------------------------------------------------
+// Declarations (POST /api/declare), what the `hameau` command sends. docs/spec/declarations.md
+// ---------------------------------------------------------------------------
+
+/**
+ * A session tells the daemon what it is. Every key is optional; an empty string clears it; unknown or
+ * invalid values are ignored. Sent as JSON, or as a form (`field` repeated as `Key=Value`).
+ */
+export interface DeclareRequest {
+  /** Claude Code session id (CLAUDE_CODE_SESSION_ID), 8 to 64 hex digits and dashes. */
+  session: string;
+  /** "orchestrator" (also "orchestrateur") or "agent". */
+  role?: string;
+  /** Team name, at most 40 characters. */
+  team?: string;
+  /** "piloted", "observed" or "free" (French spellings accepted). */
+  control?: string;
+  /** Session id of the session that pilots or watches this one. */
+  manager?: string;
+  /** Mission title, at most 120 characters. */
+  title?: string;
+  /** Mission status, at most 120 characters. */
+  status?: string;
+  /** http(s):// link of the mission, at most 300 characters. */
+  link?: string;
+  /** Up to 12 extra fields shown with the mission (key at most 40, value at most 200 characters). */
+  fields?: Record<string, string>;
+  /** Forget the mission (true, or "1" in a form). */
+  clear_mission?: boolean | "1";
+  /** Forget everything this session declared (true, or "1" in a form). */
+  forget?: boolean | "1";
+}
+
+export interface DeclareResponse {
+  ok: true;
+  /** Something changed (the state is pushed again). */
+  changed: boolean;
+}
+
+/** Every error the daemon answers with: a message (French today) and, when there is one, a stable code. */
+export interface ErrorResponse {
+  error: string;
+  code?: string;
+  params?: Record<string, string | number>;
+}
+
+/** POST /api/action answers `{ ok: true, result }`; `result` depends on the action. */
+export interface ActionResponse {
+  ok: true;
+  result: unknown;
+}
+
+// ---------------------------------------------------------------------------
+// Publication: what a daemon sends to a team server and reads back. docs/spec/publication.md
+// The daemon knows no server by default: the person gives the address (`hameau link <url>`).
+// ---------------------------------------------------------------------------
+
+/** Version of the publication protocol, "MAJOR.MINOR" (payloads carry their own `v`). */
+export const PUBLICATION_VERSION = "1.0";
+
+/** POST /v1/device/start (no body): the server starts a device authorization (RFC 8628). */
+export interface DeviceStartResponse {
+  device_code: string;
+  /** The code the person types on the server's page. */
+  user_code: string;
+  /** https:// (or the server's own origin on loopback while developing). */
+  verification_uri: string;
+  verification_uri_complete?: string;
+  /** Seconds between two polls (the daemon waits at least 2). */
+  interval: number;
+  /** Seconds the code stays valid. */
+  expires_in: number;
+}
+
+/** POST /v1/device/token: body `{ device_code }`. */
+export interface DeviceTokenRequest {
+  device_code: string;
+}
+
+/** Either the device token, or an RFC 8628 error ("authorization_pending", "slow_down", "expired_token", "access_denied"). */
+export interface DeviceTokenResponse {
+  token?: string;
+  error?: string;
+}
+
+/** GET /v1/me with the device token: what the server says about the account and what it accepts. */
+export interface MeResponse {
+  /** The account's name on the server. */
+  login?: string;
+  /** Shown as is in the Bureau (Account). */
+  account?: { label?: string; url?: string };
+  /** Ticket prefixes (Jira project keys) the server accepts; none: no ticket is ever sent. */
+  ticketPrefixes?: string[];
+  /** Version of POST /v1/costs the server accepts (only 1 exists); absent: no consumption is sent. */
+  costs?: 1;
+  /** Until when this answer may be used offline (ms); the daemon caps it at 7 days. */
+  validUntil?: number;
+}

@@ -1,0 +1,185 @@
+#!/bin/sh
+# hameau: tell the local Hameau daemon what this Claude Code session is doing.
+# Run it from inside a session (Claude's own shell has CLAUDE_CODE_SESSION_ID), or pass --session.
+#
+#   hameau mission --title "Recette 1.1" --status "en recette" --link https://… --field "Branche=feat/x"
+#   hameau mission --team acme --control piloted --manager <session id of the orchestrator>
+#   hameau mission --role orchestrator --team acme
+#   hameau mission clear          forget the mission
+#   hameau forget                 forget everything this session declared
+#   hameau whoami                 print this session id
+#   hameau open                   open the Hameau interface in the browser
+#   hameau status [--json]        is the daemon running: versions, herdr, hooks, agents, linked servers
+#   hameau link <https://server> --include <dir> [--include <dir>] [--exclude <dir>] [--name <building>]
+#                                 link this machine to a team server (Hameau knows none by default)
+#
+# Same keys at launch, by environment: HAMEAU_ROLE, HAMEAU_TEAM, HAMEAU_CONTROL, HAMEAU_MANAGER,
+# HAMEAU_MISSION (title). Values go to the local daemon only, over its Unix socket.
+
+# Same rule as server/paths.ts: HAMEAU_SOCKET, else the data folder (HAMEAU_HOME, else ~/.config/hameau).
+sock="${HAMEAU_SOCKET:-${HAMEAU_HOME:-$HOME/.config/hameau}/hameau.sock}"
+session="${CLAUDE_CODE_SESSION_ID:-}"
+cmd="${1:-help}"
+[ $# -gt 0 ] && shift
+
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; }
+
+case "$cmd" in
+  whoami) [ -n "$session" ] && echo "$session" || { echo "pas dans une session Claude Code (CLAUDE_CODE_SESSION_ID absent)" >&2; exit 1; }; exit 0 ;;
+  mission|forget|open|link|status) ;;
+  *) usage; exit 0 ;;
+esac
+
+# post <path> [curl arguments…]: prints the answer's body, fails with a clear message.
+# ONLY over the daemon's Unix socket: only this user can connect to it, so no secret is sent, and
+# nothing ever goes to whatever might listen on the TCP port. The token is never read here.
+unreachable() { echo "Hameau ne répond pas (socket $sock) : lancez-le ou mettez-le à jour" >&2; exit 1; }
+post() { call POST "$@"; }
+call() {
+  method="$1"; path="$2"; shift 2
+  [ -S "$sock" ] || unreachable
+  out="$(curl -s -m "${timeout:-3}" -w '\n%{http_code}' --unix-socket "$sock" -X "$method" "http://localhost${path}" "$@")" || unreachable
+  status="$(printf '%s' "$out" | tail -n 1)"
+  body="$(printf '%s' "$out" | sed '$d')"
+  case "$status" in
+    2*) printf '%s\n' "$body" ;;
+    *) echo "le démon refuse ($status) : $body" >&2; exit 1 ;;
+  esac
+}
+
+if [ "$cmd" = open ]; then
+  # A one-time code (single use, 60 s), asked over the socket, in a private page that redirects the
+  # browser: the code never appears on a command line, where another account could read it with `ps`.
+  [ -S "$sock" ] || unreachable
+  # Exactly the address the daemon built (its own port, not this shell's HAMEAU_PORT).
+  target="$(post /api/open | sed -n 's/.*"url":"\([^"]*\)".*/\1/p')"
+  printf '%s' "$target" | grep -Eq '^http://127\.0\.0\.1:[0-9]{1,5}/#open=[A-Za-z0-9_-]{16,128}$' ||
+    { echo "adresse d'ouverture invalide reçue du démon" >&2; exit 1; }
+  dir="$(mktemp -d "${TMPDIR:-/tmp}/hameau-open-XXXXXX")" || exit 1
+  page="$dir/ouvrir-hameau.html"
+  (umask 077; printf '<!doctype html><meta charset="utf-8"><meta name="referrer" content="no-referrer"><title>Hameau</title><script>location.replace("%s")</script><p>Ouverture de Hameau…</p>\n' "$target" > "$page")
+  if command -v open >/dev/null 2>&1; then open "$page"
+  elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$page"
+  else echo "ouvre ce fichier dans ton navigateur (dans la minute) : $page"
+  fi
+  (sleep 60; rm -rf "$dir") >/dev/null 2>&1 &
+  exit 0
+fi
+
+if [ "$cmd" = status ]; then
+  json=""
+  [ "${1:-}" = --json ] && json=1
+  # Not running: say so, in the asked format, and fail (scripts test the exit code).
+  if ! out="$( (call GET /api/status) 2>/dev/null)"; then
+    if [ -n "$json" ]; then printf '{"hameau":false,"socket":"%s"}\n' "$(printf '%s' "$sock" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+    else echo "Hameau ne tourne pas (rien ne répond sur $sock)."; echo "Lance-le : npm start (ou npm run service:install pour qu'il tourne en permanence)."
+    fi
+    exit 1
+  fi
+  [ -n "$json" ] && { printf '%s\n' "$out"; exit 0; }
+  # A few values out of a flat JSON object, without jq (not installed everywhere).
+  # inner KEY TEXT: the value of KEY in TEXT, where KEY appears once. val: a top-level key, once the
+  # nested objects and arrays are emptied (so a key of the same name inside them can't match).
+  inner() { printf '%s' "$2" | sed -nE "s/.*\"$1\":(\"[^\"]*\"|[^,}]*).*/\1/p" | head -n 1 | tr -d '"'; }
+  top="$(printf '%s' "$out" | sed -E 's/:\{[^}]*\}/:{}/g; s/:\[[^]]*\]/:[]/g')"
+  val() { inner "$1" "$top"; }
+  sub() { printf '%s' "$out" | sed -nE "s/.*\"$1\":\{([^}]*)\}.*/\1/p" | head -n 1; }
+  herdr="$(sub herdr)"; hooks="$(sub hooks)"; agents="$(sub agents)"
+  echo "Hameau $(val version) (protocole $(val protocol)) : en marche"
+  echo "  socket   $(val socket)"
+  if [ "$(val http)" = true ]; then echo "  Bureau   http://127.0.0.1:$(val port)  (hameau open)"
+  else echo "  Bureau   coupé (HAMEAU_HTTP=off)"
+  fi
+  if [ "$(inner connected "$herdr")" = true ]; then echo "  herdr    connecté ($(inner version "$herdr"))"
+  else echo "  herdr    absent : agents visibles par leurs hooks, en lecture seule (herdr permet de les piloter)"
+  fi
+  if [ "$(inner installed "$hooks")" = true ]; then
+    [ "$(inner outdated "$hooks")" = true ] && echo "  hooks    installés, script ancien : npm run hooks:install" || echo "  hooks    installés"
+  else echo "  hooks    non installés : npm run hooks:install"
+  fi
+  echo "  agents   $(inner total "$agents") (au travail $(inner working "$agents"), en attente $(inner blocked "$agents"), en lecture seule $(inner readOnly "$agents"))"
+  servers="$(printf '%s' "$out" | sed -n 's/.*"servers":\[\(.*\)\].*/\1/p' | grep -o '"url":"[^"]*"' | sed 's/"url":"//; s/"$//')"
+  if [ -n "$servers" ]; then printf '%s\n' "$servers" | sed 's/^/  relié à  /'
+  else echo "  serveur  aucun (rien ne sort de la machine)"
+  fi
+  exit 0
+fi
+
+if [ "$cmd" = link ]; then
+  # A JSON string's inside, for the few values `link` sends. Control characters are refused (a path
+  # with a line break is not one anybody means), quotes and backslashes escaped.
+  jstr() {
+    clean="$(printf '%s' "$1" | tr -d '\000-\037')"
+    [ "$clean" = "$1" ] || { echo "caractère de contrôle refusé dans : $1" >&2; exit 2; }
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g'
+  }
+  url=""; name=""; inc=""; exc=""
+  while [ $# -gt 0 ]; do
+    case "$1" in
+      --include|--exclude|--name)
+        [ $# -ge 2 ] || { echo "valeur manquante après $1" >&2; exit 2; }
+        v="\"$(jstr "$2")\"" || exit 2
+        case "$1" in
+          --include) inc="${inc}${inc:+,}$v" ;;
+          --exclude) exc="${exc}${exc:+,}$v" ;;
+          --name) name="$v" ;;
+        esac
+        shift 2 ;;
+      *://*) [ -z "$url" ] || { echo "une seule adresse de serveur" >&2; exit 2; }; url="$1"; shift ;;
+      *) echo "option inconnue : $1" >&2; usage; exit 2 ;;
+    esac
+  done
+  [ -n "$url" ] || { echo "donne l'adresse du serveur d'équipe : hameau link https://… --include ~/dev/mon-projet (Hameau n'en connaît aucune par défaut)" >&2; exit 2; }
+  [ -n "$inc" ] || { echo "choisis les dossiers à publier : --include ~/dev/mon-projet (plusieurs possibles), --exclude pour en retirer" >&2; exit 2; }
+  u="$(jstr "$url")" || exit 2
+  # The daemon checks the address (https:// only, http:// on this machine), asks the server for a code
+  # and waits for it in the background; the device token never passes through this shell.
+  ans="$(printf '{"action":"village_login","url":"%s","name":%s,"scope":{"include":[%s],"exclude":[%s]}}' "$u" "${name:-null}" "$inc" "$exc" |
+    timeout=20 post /api/action -H 'content-type: application/json' --data-binary @-)" || exit 1
+  code="$(printf '%s' "$ans" | sed -n 's/.*"code":"\([^"]*\)".*/\1/p')"
+  uri="$(printf '%s' "$ans" | sed -n 's/.*"uri":"\([^"]*\)".*/\1/p')"
+  [ -n "$code" ] && printf '%s' "$uri" | grep -Eq '^https?://[^[:space:]"<>]+$' || { echo "réponse inattendue du démon : $ans" >&2; exit 1; }
+  echo "Code : $code"
+  echo "Saisis-le sur : $uri"
+  echo "En attente de la confirmation… (Ctrl-C pour arrêter d'attendre, la liaison continue dans le Bureau)"
+  while :; do
+    sleep "${HAMEAU_LINK_POLL_S:-2}"
+    st="$(call GET /api/state)" || exit 1
+    case "$st" in
+      *'"pending":null'*) ;;
+      *) continue ;;
+    esac
+    case "$st" in
+      *"\"url\":\"$u\""*) echo "Machine reliée à $url. Seuls les agents des dossiers choisis y sont publiés."; exit 0 ;;
+    esac
+    err="$(printf '%s' "$st" | sed -n 's/.*"pending":null,"error":"\([^"]*\)".*/\1/p')"
+    echo "liaison non faite${err:+ : $err}" >&2
+    exit 1
+  done
+fi
+
+# The values never go on a command line (`ps` shows command lines to every account): each one is
+# percent-encoded here, byte by byte (od reads it on stdin, printf is a shell builtin), and the whole
+# form goes to curl on stdin. No eval: quotes, `$(…)` or line breaks in a title stay text.
+enc() { printf '%s' "$1" | od -An -v -tx1 | tr -s ' \n' '\n\n' | sed '/^$/d; s/^/%/' | tr -d '\n'; }
+body=""
+add() { body="${body}${body:+&}$1=$(enc "$2")"; }
+while [ $# -gt 0 ]; do
+  opt="$1"; shift
+  case "$opt" in
+    clear) add clear_mission 1; continue ;;
+    --session|--title|--status|--link|--team|--control|--manager|--role|--field) ;;
+    *) echo "option inconnue : $opt" >&2; usage; exit 2 ;;
+  esac
+  [ $# -gt 0 ] || { echo "valeur manquante après $opt" >&2; exit 2; }
+  value="$1"; shift
+  case "$opt" in
+    --session) session="$value" ;;
+    *) add "${opt#--}" "$value" ;;
+  esac
+done
+[ -n "$session" ] || { echo "pas de session : lance-le depuis Claude Code, ou passe --session <id>" >&2; exit 1; }
+[ "$cmd" = forget ] && add forget 1
+add session "$session"
+
+printf '%s' "$body" | post /api/declare -H 'content-type: application/x-www-form-urlencoded' --data-binary @-

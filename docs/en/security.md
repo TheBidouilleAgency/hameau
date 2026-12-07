@@ -1,0 +1,87 @@
+# Security and privacy
+
+This page explains how the local service is protected, what it protects you against and what it doesn't, what leaves your machine, and how to report a vulnerability.
+
+## What is at stake
+
+The service listens on `127.0.0.1:7420` (and `[::1]:7420`) for the browser, and on a Unix socket for Hameau's own tools. What it allows is not trivial: reading your conversations and your terminals, typing into your Claude Code sessions (so running code as you), starting new ones in the folder of your choice, linking the machine to a team server. All of this requires proof that the request comes from you.
+
+## The socket, for Hameau's own tools
+
+`~/.config/hameau/hameau.sock` (`HAMEAU_SOCKET`), mode `0600`, in a `0700` folder you own: only your account can connect to it. That is the proof, and no secret travels on it. The hook script, the `hameau` command, `npm run open` and the desktop app go through it. At start, the service:
+
+- creates `~/.config/hameau` with mode `0700`. A folder of yours left open (`0755`, or `0775` with a `002` umask, common on Linux) is tightened, and if it was writable by others, the token is replaced. It refuses to start only if the folder belongs to another account or can't be tightened;
+- sets back to `0600` the files that hold secrets or personal data (`token`, `cloud.json` with the device tokens, `roster.json`, `config.json`, `declarations.json`, `account.json`, `costs-sent.json`);
+- rewrites its copies of the hook script and the `hameau` command from the repository's version;
+- only removes an old socket after checking that nothing answers on it any more (otherwise: "another instance of Hameau already answers"), and refuses a path too long for a socket (104 bytes on macOS, 108 on Linux), suggesting `HAMEAU_SOCKET`.
+
+**Why never the TCP port.** When the service is stopped (a restart, a Mac that just booted, a crash, Hameau stopped with its hooks still installed), any account on the machine can listen on `127.0.0.1:7420` and would receive what the hooks send: a token, or failing that the events themselves (the session, and for a tool what it receives: code, prompts). So Hameau's tools **only talk to the socket**. No socket, or nobody answering: the hook drops the event silently and at once, without sending anything anywhere; the `hameau` command and `npm run open` say Hameau doesn't answer and that you should start or update it.
+
+## The local token
+
+A random secret (32 bytes) in `~/.config/hameau/token`, mode `0600`, created at first start. It signs browser sessions and opening codes. It never appears in a log, an address or a command line, and it never goes to a team server. A file readable by other accounts, damaged or deleted is replaced. A full or read-only disk doesn't bring the service down: the token stays in memory and the service retries.
+
+The token is still accepted over TCP in the `x-hameau-token` header, for your own scripts. That is less safe than the socket (the same risk as above while the service is stopped): prefer `curl --unix-socket`.
+
+## The browser
+
+The browser never sees the token. `hameau open` (or `npm run open`, or the desktop app) asks the service, over the socket, for a one-time code valid 60 seconds, and opens `http://127.0.0.1:7420/#open=<code>` through a small private page, so the code doesn't show in `ps`. The page removes the code from the address at once and trades it for a session, kept in this browser's `localStorage` and sent in a header with every call.
+
+A session lasts **7 days at most** (the date is part of what is signed). In **Settings → Security**, "Sign out" forgets this browser's session, and "Sign out every browser" changes the token.
+
+Typing `http://127.0.0.1:7420` by hand then works in that browser; otherwise the page explains `hameau open`. It never asks you to paste the token: a fake page on another port of `127.0.0.1` could imitate it to steal it.
+
+## No cookie
+
+Cookies are not separated by port: a cookie for `127.0.0.1` would also go to any other local server the browser visits, including another account's. `localStorage` is specific to `http://127.0.0.1:7420`.
+
+## Rotate the token
+
+Run `npm run token:rotate`, click "Sign out every browser", or delete the file. The service notices within a few seconds, without a restart. Every session, open stream and pending code dies with the old token. The hooks and the `hameau` command don't depend on it.
+
+## What stays open without proof
+
+- The interface's files (`dist/`, nothing personal in them).
+- `GET` and `HEAD /api/health`, which only answers the protocol and daemon versions and whether the Bureau is on: `{"hameau":true,"protocol":"1.0","version":"0.6.0","http":true}`. Nothing private.
+- Trading a one-time code for a session.
+
+## Protections on every TCP request
+
+- `Host` must be `127.0.0.1:PORT`, or `localhost:PORT` and `[::1]:PORT` if the service also holds `[::1]:PORT` (without IPv6, or if someone else holds it, only `127.0.0.1` is accepted). This blocks DNS rebinding, and keeps another account from listening on `[::1]` for what the browser sends to `localhost`.
+- An `Origin`, when present, must be the service's own (`null` is refused), and a request marked `Sec-Fetch-Site` `cross-site` or `same-site` (another port of `127.0.0.1`) doesn't reach the API. On the socket, any request carrying an `Origin` is refused: no browser can reach it.
+- No CORS header anywhere: `OPTIONS` is refused, so a third-party page can never send the token or session header. Routes that read JSON require exactly `application/json`.
+- The service serves no WebSocket (the live state goes through `/api/events`): an upgrade request is refused.
+- The interface is served with a strict content security policy: `default-src 'self'`, `script-src 'self' 'wasm-unsafe-eval'` (the 3D models are decoded in WebAssembly), `connect-src 'self'` plus the weather (`api.open-meteo.com`), `object-src 'none'`, `base-uri 'none'`, `form-action 'self'`, `frame-ancestors 'none'`.
+- The bridge is **not** a generic proxy: only the actions on an allow-list reach herdr.
+- React escapes all text coming from herdr; markdown is rendered without raw HTML; xterm.js only interprets terminal sequences; transcripts are only read for identifiers in UUID format.
+
+## What this protects against
+
+- A web page you visit: requests to `127.0.0.1`, DNS rebinding, hidden forms, frames, injected scripts.
+- **Another account on the machine** (a shared Mac, a service account), including when the service is stopped and that account listens on the port in its place.
+- A sandboxed program that has the local network but not your files.
+
+## What this doesn't protect against
+
+- A malicious program running **under your account**: it can connect to the socket or read the token, as it could read your SSH keys or your `~/.claude`.
+- root.
+- Someone sitting in front of your open session.
+- A browser extension that reads the pages of `127.0.0.1`.
+
+Mission titles and other values no longer go on `curl`'s command line: `ps` doesn't show them.
+
+## Native clients
+
+A desktop app or a native cockpit talks to the daemon over the socket only, never with the token over TCP. The rules are in [the local API spec](../spec/local-api.md#contract-for-a-native-client).
+
+## What leaves your machine
+
+- **Nothing, unless you link the machine to a team server.** Then only the thin snapshot described in [Team server](team-server.md#what-is-published), for the folders you chose. Hameau knows no server by default.
+- **Real weather, if you turn it on.** Your coordinates, rounded to about 1 km, go to [Open-Meteo](https://open-meteo.com) every 15 minutes. It is off by default and only asks for your position when you click "📍 weather".
+- **No telemetry.** Hameau sends no usage data, no crash report, no analytics, anywhere.
+
+The interface language, your declarations, your mission boards and your first names stay on the machine.
+
+## Report a vulnerability
+
+Don't open a public issue. Follow [SECURITY.md](../../SECURITY.md): a private GitHub security advisory, or an e-mail to bonjour@hameau.io.

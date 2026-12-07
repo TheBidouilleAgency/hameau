@@ -1,0 +1,19 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://hameau.io/spec/schema/ActionResponse.schema.json",
+  "type": "object",
+  "properties": {
+    "ok": {
+      "type": "boolean",
+      "const": true
+    },
+    "result": {}
+  },
+  "required": [
+    "ok",
+    "result"
+  ],
+  "additionalProperties": false,
+  "description": "POST /api/action answers `{ ok: true, result }`; `result` depends on the action.",
+  "definitions": {}
+}
