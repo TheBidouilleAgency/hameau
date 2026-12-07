@@ -1,10 +1,10 @@
 ---
 title: "Claude Code notifications: how to know when it's waiting for you, on desktop and phone"
 description: "Built-in notifications, the Notification and Stop hooks, push to your phone: how to get a Claude Code notification when it needs you, with copy-paste scripts."
-date: 2026-12-14
+date: 2026-12-07
 slug: know-when-claude-code-is-waiting-for-you
 translation: savoir-quand-claude-code-attend-ta-reponse
-draft: true
+draft: false
 ---
 
 You start a long task, switch to something else, and ten minutes later you find Claude Code sitting on a permission prompt it reached at minute one. Nothing told you. Run several sessions in parallel and it gets worse: which one is waiting?
