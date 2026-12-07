@@ -1,10 +1,10 @@
 ---
 title: "Savoir quand Claude Code attend ta réponse : notifications sur le bureau et le téléphone"
 description: "Notifications intégrées, hook Notification, hook Stop, push sur ton téléphone : comment être prévenu quand Claude Code a besoin de toi, avec des scripts prêts à copier."
-date: 2026-12-14
+date: 2026-12-07
 slug: savoir-quand-claude-code-attend-ta-reponse
 translation: know-when-claude-code-is-waiting-for-you
-draft: true
+draft: false
 ---
 
 Tu lances une tâche longue, tu passes sur autre chose, et dix minutes plus tard tu retrouves Claude Code arrêté sur une demande d'autorisation depuis le début. Rien ne t'a prévenu. Avec plusieurs sessions en parallèle, c'est pire : laquelle attend ?
