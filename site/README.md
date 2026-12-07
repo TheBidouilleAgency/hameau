@@ -22,6 +22,7 @@ Rien n'est lu hors de `site/`, sauf la documentation dans `../docs/`.
   - `release` : la version de la release publiée sur GitHub (`0.6.0`). Remplie, l'accueil propose aussi l'archive de release, avec un lien vers le pas-à-pas de la doc ; vide, seulement `git clone`. À remplir une fois la release vraiment publiée (lot 8 de l'ouverture).
   - `plica` : l'adresse du site de Plica. Vide, aucun lien ; remplie (en `https://`), une ligne « Pour votre équipe : Plica » apparaît en pied de page, en fin d'accueil et dans la réponse « Et pour une équipe ? ».
 - `og/og.html`, `og/og-en.html` : sources des images de partage `src/assets/og.png` et `og-en.png` (1200×630), à recapturer avec Chrome sans interface.
+- `src/assets/village.jpg` et `village-en.jpg` (1372×886) : le Bureau en français et en anglais, capturé sur un démon de démonstration (dossier personnel, `HAMEAU_HOME` et herdr à part, sessions et équipes inventées par `POST /api/hook` et `POST /api/declare`). Aucune vraie session n'y apparaît.
 
 ## Publier
 
