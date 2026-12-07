@@ -13,7 +13,6 @@
     "ok",
     "result"
   ],
-  "additionalProperties": false,
   "description": "POST /api/action answers `{ ok: true, result }`; `result` depends on the action.",
   "definitions": {}
 }

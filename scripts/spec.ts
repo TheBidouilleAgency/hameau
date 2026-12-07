@@ -17,20 +17,29 @@ export const SCHEMAS: Record<string, string[]> = {
   publication: ["PublicBuilding", "PublicCosts", "DeviceStartResponse", "DeviceTokenRequest", "DeviceTokenResponse", "MeResponse"],
 };
 
+/** Publication payloads are strict: a team server refuses unknown fields, and a new field means a new `v`.
+ *  Every other schema is open, because a reader ignores the fields it doesn't know and a minor version may
+ *  add some (docs/spec/README.md, Versions). */
+export const STRICT = new Set(["PublicBuilding", "PublicCosts"]);
+
 export function generate(): Map<string, string> {
-  const gen = createGenerator({
-    path: SOURCE,
-    tsconfig: path.join(ROOT, "scripts", "spec.tsconfig.json"),
-    skipTypeCheck: true,
-    additionalProperties: false,
-    expose: "export",
-    topRef: false,
-    jsDoc: "extended",
-    sortProps: true,
-  });
+  const generator = (additionalProperties: boolean) =>
+    createGenerator({
+      path: SOURCE,
+      tsconfig: path.join(ROOT, "scripts", "spec.tsconfig.json"),
+      skipTypeCheck: true,
+      additionalProperties,
+      expose: "export",
+      topRef: false,
+      jsDoc: "extended",
+      sortProps: true,
+    });
+  const strict = generator(false);
+  const open = generator(true);
   const out = new Map<string, string>();
   for (const names of Object.values(SCHEMAS)) {
     for (const type of names) {
+      const gen = STRICT.has(type) ? strict : open;
       const { $schema: _draft, ...schema } = gen.createSchema(type) as Record<string, unknown>;
       const file = `${type}.schema.json`;
       const full = { $schema: "http://json-schema.org/draft-07/schema#", $id: `https://hameau.io/spec/schema/${file}`, ...schema };

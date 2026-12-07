@@ -6,6 +6,12 @@ see [docs/spec/README.md](docs/spec/README.md).
 
 ## [Unreleased]
 
+### Fixed
+
+- Spec: only the publication payloads (`PublicBuilding`, `PublicCosts`) refuse unknown fields. The other JSON
+  Schemas now accept fields they don't list, as the versioning rules say. A team server that sends more in
+  `GET /v1/me` than `MeResponse` lists, for example, now validates.
+
 ## [0.6.0] - 2026-12-07
 
 First public release, under the Apache-2.0 license.

@@ -24,7 +24,6 @@
     "cols",
     "rows"
   ],
-  "additionalProperties": false,
   "description": "Response of GET /api/read. `cols`/`rows` is the terminal's real size.",
   "definitions": {}
 }

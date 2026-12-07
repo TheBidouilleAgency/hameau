@@ -10,7 +10,6 @@
       "type": "string"
     }
   },
-  "additionalProperties": false,
   "description": "Either the device token, or an RFC 8628 error (\"authorization_pending\", \"slow_down\", \"expired_token\", \"access_denied\").",
   "definitions": {}
 }

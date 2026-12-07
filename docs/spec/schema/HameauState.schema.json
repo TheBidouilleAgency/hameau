@@ -35,8 +35,7 @@
           "required": [
             "kind",
             "version"
-          ],
-          "additionalProperties": false
+          ]
         },
         {
           "type": "null"
@@ -76,7 +75,6 @@
         "installed",
         "lastEventAt"
       ],
-      "additionalProperties": false,
       "description": "Claude Code hooks: installed in ~/.claude/settings.json, last event received."
     },
     "village": {
@@ -128,7 +126,6 @@
     "brand",
     "updatedAt"
   ],
-  "additionalProperties": false,
   "description": "What the daemon streams to the local front end over SSE.",
   "definitions": {
     "SourceKind": {
@@ -240,7 +237,6 @@
             "label",
             "order"
           ],
-          "additionalProperties": false,
           "description": "Agents of the same group sit together (a herdr space, a project…)."
         },
         "place": {
@@ -304,8 +300,7 @@
               "required": [
                 "kind",
                 "since"
-              ],
-              "additionalProperties": false
+              ]
             },
             {
               "type": "null"
@@ -335,8 +330,7 @@
         "cwd",
         "caps",
         "activeAt"
-      ],
-      "additionalProperties": false
+      ]
     },
     "AgentStatus": {
       "type": "string",
@@ -379,7 +373,6 @@
         "title",
         "fields"
       ],
-      "additionalProperties": false,
       "description": "A row of the missions board; `fields` keeps the column order."
     },
     "ConversationMeta": {
@@ -417,8 +410,7 @@
                 "kind",
                 "text",
                 "ts"
-              ],
-              "additionalProperties": false
+              ]
             },
             {
               "type": "null"
@@ -454,8 +446,7 @@
                 "used",
                 "max",
                 "compactedAt"
-              ],
-              "additionalProperties": false
+              ]
             },
             {
               "type": "null"
@@ -468,8 +459,7 @@
         "sessionId",
         "hasTranscript",
         "last"
-      ],
-      "additionalProperties": false
+      ]
     },
     "Subagent": {
       "type": "object",
@@ -525,7 +515,6 @@
         "finished",
         "doing"
       ],
-      "additionalProperties": false,
       "description": "A subagent (\"stagiaire\") spawned by a Claude session (Agent / Task tool)."
     },
     "Caps": {
@@ -554,7 +543,6 @@
         "terminal",
         "focus"
       ],
-      "additionalProperties": false,
       "description": "What the daemon can do with an agent; the UI hides what is missing."
     },
     "WaitKind": {
@@ -587,7 +575,6 @@
         "title",
         "status"
       ],
-      "additionalProperties": false,
       "description": "A mission not finished yet, for the orchestrator's whiteboard."
     },
     "VillageState": {
@@ -650,8 +637,7 @@
               "costs",
               "refused",
               "published"
-            ],
-            "additionalProperties": false
+            ]
           }
         },
         "pending": {
@@ -681,8 +667,7 @@
                 "url",
                 "name",
                 "expiresAt"
-              ],
-              "additionalProperties": false
+              ]
             },
             {
               "type": "null"
@@ -710,7 +695,6 @@
         "pending",
         "error"
       ],
-      "additionalProperties": false,
       "description": "The villages this machine publishes to, each with its scope (shared/scope.ts)."
     },
     "Scope": {
@@ -732,8 +716,7 @@
       "required": [
         "include",
         "exclude"
-      ],
-      "additionalProperties": false
+      ]
     },
     "Account": {
       "type": "object",
@@ -772,7 +755,6 @@
         "url",
         "checkedAt"
       ],
-      "additionalProperties": false,
       "description": "The account on the linked server, as that server describes it in GET /v1/me (cached for offline use). Shown only: Hameau never locks anything on it. All null when no server is linked or none says."
     },
     "Lang": {

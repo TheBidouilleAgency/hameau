@@ -47,6 +47,9 @@ Rules for both sides:
   error), so a newer orchestrator never breaks an older daemon.
 - **Publication payloads are strict**: a team server should refuse unknown fields (`additionalProperties: false`)
   and the daemon bumps `v` instead of adding one silently.
+- **The schemas follow these rules.** `PublicBuilding` and `PublicCosts` set `additionalProperties: false`. Every
+  other schema accepts fields it doesn't list, so a daemon or a server that adds one in a minor version still
+  validates. A team server may, for example, send more fields in `GET /v1/me` than `MeResponse` lists.
 
 ## Conformance
 

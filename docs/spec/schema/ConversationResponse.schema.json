@@ -19,7 +19,6 @@
   "required": [
     "rev"
   ],
-  "additionalProperties": false,
   "definitions": {
     "ChatItem": {
       "anyOf": [
@@ -48,8 +47,7 @@
             "id",
             "ts",
             "text"
-          ],
-          "additionalProperties": false
+          ]
         },
         {
           "type": "object",
@@ -73,8 +71,7 @@
             "id",
             "ts",
             "text"
-          ],
-          "additionalProperties": false
+          ]
         },
         {
           "type": "object",
@@ -101,8 +98,7 @@
             "id",
             "ts",
             "tools"
-          ],
-          "additionalProperties": false
+          ]
         },
         {
           "type": "object",
@@ -126,8 +122,7 @@
             "id",
             "ts",
             "text"
-          ],
-          "additionalProperties": false
+          ]
         },
         {
           "type": "object",
@@ -155,8 +150,7 @@
             "id",
             "ts",
             "text"
-          ],
-          "additionalProperties": false
+          ]
         }
       ]
     },
@@ -176,8 +170,7 @@
       "required": [
         "name",
         "summary"
-      ],
-      "additionalProperties": false
+      ]
     }
   }
 }

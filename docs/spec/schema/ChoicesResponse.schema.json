@@ -24,8 +24,7 @@
         "required": [
           "key",
           "label"
-        ],
-        "additionalProperties": false
+        ]
       }
     }
   },
@@ -33,7 +32,6 @@
     "question",
     "options"
   ],
-  "additionalProperties": false,
   "description": "Numbered options detected on a blocked agent's screen.",
   "definitions": {}
 }

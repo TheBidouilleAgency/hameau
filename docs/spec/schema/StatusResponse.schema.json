@@ -46,7 +46,6 @@
         "connected",
         "version"
       ],
-      "additionalProperties": false,
       "description": "The terminal host (herdr): reachable or not. Without it, sessions show from their hooks, read-only."
     },
     "hooks": {
@@ -70,7 +69,6 @@
         "outdated",
         "lastEventAt"
       ],
-      "additionalProperties": false,
       "description": "Claude Code hooks installed in ~/.claude/settings.json, an outdated script, the last event (ms)."
     },
     "agents": {
@@ -103,7 +101,6 @@
         "idle",
         "readOnly"
       ],
-      "additionalProperties": false,
       "description": "Agents seen now, by status, and how many can only be watched (hooks only)."
     },
     "servers": {
@@ -132,8 +129,7 @@
           "name",
           "published",
           "refused"
-        ],
-        "additionalProperties": false
+        ]
       },
       "description": "Team servers this machine is linked to (none by default)."
     }
@@ -150,7 +146,6 @@
     "agents",
     "servers"
   ],
-  "additionalProperties": false,
   "description": "GET /api/status: a short summary for `hameau status` and for tools that check an install. Nothing a client could not read in the state, minus the details.",
   "definitions": {}
 }

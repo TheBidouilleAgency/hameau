@@ -22,7 +22,6 @@
   "required": [
     "error"
   ],
-  "additionalProperties": false,
   "description": "Every error the daemon answers with: a message (French today) and, when there is one, a stable code.",
   "definitions": {}
 }

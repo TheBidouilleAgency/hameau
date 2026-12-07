@@ -20,8 +20,7 @@
         "action",
         "agent",
         "text"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -44,8 +43,7 @@
         "action",
         "agent",
         "keys"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -61,8 +59,7 @@
       "required": [
         "action",
         "agent"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -82,8 +79,7 @@
         "action",
         "key",
         "name"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -99,8 +95,7 @@
       "required": [
         "action",
         "agent"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -122,8 +117,7 @@
       "required": [
         "action",
         "cwd"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -139,8 +133,7 @@
       "required": [
         "action",
         "install"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -166,8 +159,7 @@
         "action",
         "url",
         "scope"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -183,8 +175,7 @@
       "required": [
         "action",
         "link"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -204,8 +195,7 @@
         "action",
         "link",
         "scope"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -217,8 +207,7 @@
       },
       "required": [
         "action"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -238,8 +227,7 @@
         "action",
         "link",
         "name"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -259,8 +247,7 @@
         "action",
         "link",
         "direct"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -276,8 +263,7 @@
       "required": [
         "action",
         "name"
-      ],
-      "additionalProperties": false
+      ]
     },
     {
       "type": "object",
@@ -293,8 +279,7 @@
       "required": [
         "action",
         "lang"
-      ],
-      "additionalProperties": false
+      ]
     }
   ],
   "definitions": {
@@ -317,8 +302,7 @@
       "required": [
         "include",
         "exclude"
-      ],
-      "additionalProperties": false
+      ]
     },
     "Lang": {
       "type": "string",

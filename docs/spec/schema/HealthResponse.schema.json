@@ -26,7 +26,6 @@
     "version",
     "http"
   ],
-  "additionalProperties": false,
   "description": "GET /api/health: open to anyone on the machine, says nothing private.",
   "definitions": {}
 }

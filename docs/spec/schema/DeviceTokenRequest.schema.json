@@ -10,7 +10,6 @@
   "required": [
     "device_code"
   ],
-  "additionalProperties": false,
   "description": "POST /v1/device/token: body `{ device_code }`.",
   "definitions": {}
 }

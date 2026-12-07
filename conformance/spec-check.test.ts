@@ -47,3 +47,17 @@ test("a schema edited by hand, removed, or one too many: spec:check fails and sa
   fs.writeFileSync(path.join(extra, "Old.schema.json"), "{}");
   assert.match(check(extra).err, /en trop : Old\.schema\.json/);
 });
+
+test("publication payloads are strict, every other schema accepts fields it doesn't list", async () => {
+  const { assertSchema } = await import("./lib.ts");
+  const me = { login: "lou", account: { label: "Team", url: "https://team.example/account" }, ticketPrefixes: [], costs: 1 };
+  // A team server may send more than MeResponse lists (Plica adds machine, entitlements, checkedAt).
+  assertSchema("MeResponse", { ...me, machine: "m1", entitlements: ["x"], checkedAt: "2026-12-07T00:00:00Z" });
+  const strict = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "spec", "schema", "PublicCosts.schema.json"), "utf8"));
+  assert.equal(strict.additionalProperties, false);
+  for (const f of fs.readdirSync(path.join(ROOT, "docs", "spec", "schema"))) {
+    if (f === "PublicBuilding.schema.json" || f === "PublicCosts.schema.json") continue;
+    const text = fs.readFileSync(path.join(ROOT, "docs", "spec", "schema", f), "utf8");
+    assert.doesNotMatch(text, /"additionalProperties": false/, f);
+  }
+});

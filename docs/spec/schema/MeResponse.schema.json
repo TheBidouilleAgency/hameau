@@ -17,7 +17,6 @@
           "type": "string"
         }
       },
-      "additionalProperties": false,
       "description": "Shown as is in the Bureau (Account)."
     },
     "ticketPrefixes": {
@@ -37,7 +36,6 @@
       "description": "Until when this answer may be used offline (ms); the daemon caps it at 7 days."
     }
   },
-  "additionalProperties": false,
   "description": "GET /v1/me with the device token: what the server says about the account and what it accepts.",
   "definitions": {}
 }
