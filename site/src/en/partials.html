@@ -1,0 +1,42 @@
+<!-- @head -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#073642">
+<link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/fraunces-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<!-- @top -->
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/en/" aria-label="Hameau, home">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><path d="M8 94V68l20-18 18 16v-8l22-22 22 22v4l8-7v-9h7v15l7 6v27z" fill="none" stroke="#FDF6E3" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/><rect x="61" y="66" width="14" height="14" rx="3" fill="#F2C14E"/></svg>
+      Hameau
+    </a>
+    <nav>
+      <a href="/en/#what-you-see">What you see</a>
+      <a href="/en/#protocol">Protocol</a>
+      <a href="/en/#install">Install</a>
+      {{?docs}}<a href="/en/docs/">Docs</a>{{/docs}}
+      <a href="/en/blog/">Blog</a>
+      @lang-switch
+      {{?code}}<a class="btn btn-ligne" href="{{code}}">Source code</a>{{/code}}
+    </nav>
+  </div>
+</header>
+<!-- @footer -->
+<footer>
+  <div class="wrap">
+    <a class="brand" href="/en/">Hameau</a>
+    <nav>
+      {{?code}}<a href="{{code}}">Source code</a>{{/code}}
+      {{?docs}}<a href="/en/docs/">Documentation</a>{{/docs}}
+      <a href="/en/blog/">Blog</a>
+      <a href="/en/privacy">Privacy</a>
+      <a href="/en/legal-notice">Legal notice</a>
+    </nav>
+    {{?plica}}<p class="plica">For your team: <a href="{{plica}}">Plica</a>, the hosted team space built on Hameau.</p>{{/plica}}
+    <p class="muted">Hameau is an open-source project, under the Apache-2.0 licence, published by {{editeur}}. Claude and Claude Code are trademarks of Anthropic; Hameau is an independent project.</p>
+  </div>
+</footer>

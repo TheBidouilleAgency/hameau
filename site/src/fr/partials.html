@@ -1,0 +1,42 @@
+<!-- @head -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<meta name="theme-color" content="#073642">
+<link rel="preload" href="/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/fraunces-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/styles.css">
+<!-- @top -->
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/" aria-label="Hameau, accueil">
+      <svg viewBox="0 0 120 120" aria-hidden="true"><path d="M8 94V68l20-18 18 16v-8l22-22 22 22v4l8-7v-9h7v15l7 6v27z" fill="none" stroke="#FDF6E3" stroke-width="6.5" stroke-linejoin="round" stroke-linecap="round"/><rect x="61" y="66" width="14" height="14" rx="3" fill="#F2C14E"/></svg>
+      Hameau
+    </a>
+    <nav>
+      <a href="/#ce-que-tu-vois">Ce que tu vois</a>
+      <a href="/#protocole">Protocole</a>
+      <a href="/#installer">Installer</a>
+      {{?docs}}<a href="/docs/">Doc</a>{{/docs}}
+      <a href="/blog/">Blog</a>
+      @lang-switch
+      {{?code}}<a class="btn btn-ligne" href="{{code}}">Le code</a>{{/code}}
+    </nav>
+  </div>
+</header>
+<!-- @footer -->
+<footer>
+  <div class="wrap">
+    <a class="brand" href="/">Hameau</a>
+    <nav>
+      {{?code}}<a href="{{code}}">Le code</a>{{/code}}
+      {{?docs}}<a href="/docs/">Documentation</a>{{/docs}}
+      <a href="/blog/">Blog</a>
+      <a href="/confidentialite">Confidentialité</a>
+      <a href="/mentions-legales">Mentions légales</a>
+    </nav>
+    {{?plica}}<p class="plica">Pour votre équipe : <a href="{{plica}}">Plica</a>, l'espace d'équipe hébergé, branché sur Hameau.</p>{{/plica}}
+    <p class="muted">Hameau est un projet libre, sous licence Apache-2.0, édité par {{editeur}}. Claude et Claude Code sont des marques d'Anthropic ; Hameau est un projet indépendant.</p>
+  </div>
+</footer>

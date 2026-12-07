@@ -1,0 +1,12 @@
+{
+  "_doc": "Informations légales injectées dans les pages par build.mjs. Un champ vide s'affiche « à compléter », sauf tva (ligne omise si vide). code : adresse https:// du dépôt public de Hameau ; vide tant qu'il est privé (l'accueil dit alors « le code sera bientôt ouvert »).",
+  "editeur": "Enzo Viry (The Bidouille Agency)",
+  "forme": "entrepreneur individuel",
+  "siren": "884 622 234",
+  "adresse": "947 rue de Bugarel, 34070 Montpellier, France",
+  "tva": "",
+  "directeur": "Enzo Viry",
+  "contact": "bonjour@hameau.io",
+  "maj": "7 décembre 2026",
+  "code": "https://github.com/TheBidouilleAgency/hameau"
+}

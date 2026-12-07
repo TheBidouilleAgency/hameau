@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+@head
+<title>Hameau — all your Claude Code sessions, on one screen</title>
+<meta name="description" content="Hameau is an open-source project: a small local daemon that listens to Claude Code's hooks and shows you every session on your machine, what it is doing, and which ones are waiting for your answer. Its protocol is open to other tools.">
+<meta property="og:title" content="Hameau — all your Claude Code sessions, on one screen">
+<meta property="og:description" content="An open-source local daemon that shows every Claude Code session on your machine, and the ones waiting for your answer. An open protocol for tools.">
+<meta property="og:url" content="https://hameau.io/en/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="en_US">
+<meta property="og:site_name" content="Hameau">
+<meta name="twitter:title" content="Hameau — all your Claude Code sessions, on one screen">
+<meta name="twitter:description" content="An open-source local daemon that shows every Claude Code session on your machine, and the ones waiting for your answer.">
+@alternates
+<meta property="og:image" content="https://hameau.io/og-en.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://hameau.io/og-en.png">
+</head>
+<body>
+@top
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Open source · Apache-2.0 · for Claude Code</p>
+      <h1>All your Claude Code sessions, <em>on one screen.</em></h1>
+      <p class="lead">Hameau is a small daemon that runs on your machine and listens to Claude Code's hooks. It shows you every session, what it is doing, and which ones are waiting for your answer. Its protocol is open: your own tools can read it and declare their agents to it.</p>
+      <p class="ctas">
+        <a class="btn btn-or" href="#install">Install Hameau</a>
+        {{?docs}}<a class="btn btn-ligne" href="/en/docs/">Documentation</a>{{/docs}}
+        {{?code}}<a class="btn btn-ligne" href="{{code}}">Source code</a>{{/code}}
+      </p>
+      <p class="note">{{?code}}The code is <a class="lien" href="{{code}}">open</a>{{/code}}{{!code}}The code opens soon{{/code}} · macOS · your usual Claude login, no API key</p>
+      <figure class="scene">
+        <img src="/village.jpg" width="1372" height="886" alt="Hameau's Bureau: a small 3D town where each Claude Code session is a resident at a desk, with a first name; two of them carry a red question mark, they are waiting for an answer.">
+      </figure>
+    </div>
+  </section>
+
+  <section id="what-you-see" class="sable">
+    <div class="wrap">
+      <div class="intro">
+        <p class="eyebrow">What you see</p>
+        <h2>Who is working, who is waiting, who leads whom.</h2>
+        <p>Each session becomes a resident of the Bureau, with a first name and a desk. Nothing to change in the way you work: Hameau reads the events Claude Code already emits.</p>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <h3>Every session on the machine</h3>
+          <p>Those started in herdr, in another terminal or by a script: Claude Code's <code>hooks</code> report them all, with the tool in use and how full the context is.</p>
+        </div>
+        <div class="step">
+          <h3>The ones waiting for you</h3>
+          <p>A permission to grant, a question, a finished turn: the resident waves at you as soon as it asks. You see where it stands without hunting for the right terminal.</p>
+        </div>
+        <div class="step">
+          <h3>Who leads whom</h3>
+          <p>The orchestrator in charge, the sessions it drives or watches, subagents as interns. Several teams, each in its own building.</p>
+        </div>
+      </div>
+      <ul class="atouts">
+        <li><b>Answer from the Bureau</b>With <a href="https://herdr.dev">herdr</a>, optional: read a session's screen, answer it, start a new one in the right folder.</li>
+        <li><b>Nothing leaves your machine</b>No account, no server by default. Your code, your prompts and your conversations stay with you.</li>
+        <li><b>Your Claude login, as it is</b>Your sessions stay your usual Claude Code sessions: no API key, no extra credits used.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="protocol">
+    <div class="wrap">
+      <div class="intro">
+        <p class="eyebrow">The protocol</p>
+        <h2>An open standard for agent tools.</h2>
+        <p>Hameau does not guess what a session is doing: an orchestrator, a plugin or a script declares it. The daemon and its interface are only one implementation of this protocol, written down and versioned so that other tools can plug into it.</p>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <h3>Declare</h3>
+          <p>A session's role, team and mission, at launch with environment variables, or along the way with the <code>hameau</code> command.</p>
+        </div>
+        <div class="card">
+          <h3>Read and act</h3>
+          <p>The daemon's local API, on a Unix socket only your account can open: the state of every session, their live events, and the actions to answer them.</p>
+        </div>
+        <div class="card">
+          <h3>Publish, if you want</h3>
+          <p>A reduced snapshot to a team server whose address you give yourself. Never code, paths, prompts or conversations.</p>
+        </div>
+      </div>
+<pre class="cmd"><code><span class="c"># A session that declares itself the orchestrator of team "acme"</span>
+HAMEAU_ROLE=orchestrator HAMEAU_TEAM=acme claude
+<span class="c"># From the session: its current mission</span>
+hameau mission --title "Release 1.1" --status "in QA"
+<span class="c"># From any tool: the state of every session</span>
+curl --unix-socket ~/.config/hameau/hameau.sock http://localhost/api/state</code></pre>
+    </div>
+  </section>
+
+  <section id="install" class="sable">
+    <div class="wrap">
+      <div class="intro">
+        <p class="eyebrow">Install</p>
+        <h2>Three commands, and your sessions move in.</h2>
+        <p>You need macOS, Node 24 or later, and Claude Code. herdr is optional.</p>
+      </div>
+<pre class="cmd"><code>git clone {{clone}} &amp;&amp; cd hameau
+npm install
+npm run service:install &amp;&amp; npm run hooks:install</code></pre>
+      <p class="apres">The service starts with your macOS session, and the hooks are added to <code>~/.claude/settings.json</code> without touching the others. Then open the Bureau with <code>hameau open</code>.{{?docs}} Step by step, and without herdr: <a href="/en/docs/">the documentation</a>.{{/docs}} To remove everything: <code>npm run hooks:uninstall</code>, then <code>npm run service:uninstall</code>.</p>
+      {{?release}}<p class="apres">Without git or <code>npm install</code>: <a href="{{clone}}/releases/tag/v{{release}}">the archive of version {{release}}</a>, to check against its SHA-256 digest{{?docs}} (<a href="/en/docs/quickstart#from-a-release-archive">step by step</a>){{/docs}}.</p>{{/release}}
+    </div>
+  </section>
+
+  <section id="faq">
+    <div class="wrap">
+      <div class="intro"><p class="eyebrow">FAQ</p><h2>What people ask us.</h2></div>
+      <div class="faq">
+        <details open><summary>Does it use API credits?</summary><p>No. Hameau watches your usual Claude Code sessions, with your Claude login: it runs no model of its own.</p></details>
+        <details><summary>What leaves my machine?</summary><p>Nothing, by default. The daemon listens on a Unix socket and on 127.0.0.1 only, and knows no server. If you link it to a team server, it publishes only a reduced snapshot there: first names, states, one word of activity. Never your code, your paths, your prompts or your conversations.</p></details>
+        <details><summary>Do I need herdr?</summary><p>No. Without herdr, Hameau sees all your sessions through Claude Code's hooks. herdr adds control: read a session's screen, answer it from the Bureau, start a new one.</p></details>
+        <details><summary>Can I plug in my own tool?</summary><p>Yes, that is what the protocol is for. An orchestrator declares its sessions with environment variables or the hameau command; another tool reads the state and the events on the local API. Both are specified and versioned.</p></details>
+        <details><summary>What about a team?</summary><p>Hameau stops at your machine. To see the agents of a whole team, the daemon can publish to a team server that follows the publication protocol{{?plica}}, such as Plica{{/plica}}.</p></details>
+        <details><summary>Under which licence?</summary><p>Apache-2.0, for the code as for the in-house 3D models. Hameau's name and logo are trademarks: the repository's TRADEMARKS file says what you can do with them.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="wrap">
+      <h2>Hameau is an open-source project.</h2>
+      <p>Read the code, open an issue, suggest a fix: the documentation and the code change in the same pull request.</p>
+      <p class="ctas">
+        {{?code}}<a class="btn btn-or" href="{{code}}">The repository on GitHub</a>{{/code}}
+        {{?docs}}<a class="btn btn-ligne" href="/en/docs/">Documentation</a>{{/docs}}
+        <a class="btn btn-ligne" href="/en/blog/">The blog</a>
+      </p>
+      {{?plica}}<p class="plica-ligne">For your team: <a href="{{plica}}">Plica</a>, the hosted team space built on Hameau.</p>{{/plica}}
+    </div>
+  </section>
+</main>
+
+@footer
+
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f6b170bf4d874ee1993c19ff9e114e45"}'></script>
+</body>
+</html>
