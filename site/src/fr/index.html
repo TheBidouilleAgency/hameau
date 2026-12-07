@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+@head
+<title>Hameau — toutes tes sessions Claude Code, sur un seul écran</title>
+<meta name="description" content="Hameau est un projet libre : un petit démon local qui écoute les hooks de Claude Code et te montre chaque session de ta machine, ce qu'elle fait, et celles qui attendent ta réponse. Son protocole est ouvert aux autres outils.">
+<meta property="og:title" content="Hameau — toutes tes sessions Claude Code, sur un seul écran">
+<meta property="og:description" content="Un démon local et libre qui montre chaque session Claude Code de ta machine, et celles qui attendent ta réponse. Un protocole ouvert pour les outils.">
+<meta property="og:url" content="https://hameau.io/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:site_name" content="Hameau">
+<meta name="twitter:title" content="Hameau — toutes tes sessions Claude Code, sur un seul écran">
+<meta name="twitter:description" content="Un démon local et libre qui montre chaque session Claude Code de ta machine, et celles qui attendent ta réponse.">
+@alternates
+<meta property="og:image" content="https://hameau.io/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://hameau.io/og.png">
+</head>
+<body>
+@top
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Projet libre · Apache-2.0 · pour Claude Code</p>
+      <h1>Toutes tes sessions Claude Code, <em>sur un seul écran.</em></h1>
+      <p class="lead">Hameau est un petit démon qui tourne sur ta machine et écoute les hooks de Claude Code. Il te montre chaque session, ce qu'elle fait, et celles qui attendent ta réponse. Son protocole est ouvert : tes propres outils peuvent le lire et y déclarer leurs agents.</p>
+      <p class="ctas">
+        <a class="btn btn-or" href="#installer">Installer Hameau</a>
+        {{?docs}}<a class="btn btn-ligne" href="/docs/">La documentation</a>{{/docs}}
+        {{?code}}<a class="btn btn-ligne" href="{{code}}">Le code</a>{{/code}}
+      </p>
+      <p class="note">{{?code}}Le code est <a class="lien" href="{{code}}">ouvert</a>{{/code}}{{!code}}Le code sera bientôt ouvert{{/code}} · macOS · ta connexion Claude habituelle, sans clé d'API</p>
+      <figure class="scene">
+        <img src="/village.jpg" width="1372" height="886" alt="Le Bureau de Hameau : une petite ville en 3D où chaque session Claude Code est un habitant à son bureau, avec son prénom ; deux d'entre eux portent un point d'interrogation rouge, ils attendent une réponse.">
+      </figure>
+    </div>
+  </section>
+
+  <section id="ce-que-tu-vois" class="sable">
+    <div class="wrap">
+      <div class="intro">
+        <p class="eyebrow">Ce que tu vois</p>
+        <h2>Qui travaille, qui attend, qui pilote qui.</h2>
+        <p>Chaque session devient un habitant du Bureau, avec un prénom et une place. Rien à changer dans ta façon de travailler : Hameau lit les événements que Claude Code émet déjà.</p>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <h3>Chaque session de la machine</h3>
+          <p>Celles lancées dans herdr, dans un autre terminal ou par un script : les <code>hooks</code> de Claude Code les signalent toutes, avec l'outil en cours et le remplissage du contexte.</p>
+        </div>
+        <div class="step">
+          <h3>Celles qui attendent ta réponse</h3>
+          <p>Une permission à donner, une question, un tour terminé : l'habitant te fait signe dès la demande. Tu lis où il en est sans retrouver le bon terminal.</p>
+        </div>
+        <div class="step">
+          <h3>Qui pilote qui</h3>
+          <p>L'orchestrateur à la direction, les sessions qu'il pilote ou observe, les sous-agents en stagiaires. Plusieurs équipes, chacune dans son bâtiment.</p>
+        </div>
+      </div>
+      <ul class="atouts">
+        <li><b>Répondre depuis le Bureau</b>Avec <a href="https://herdr.dev">herdr</a>, facultatif : lire l'écran d'une session, lui répondre, en lancer une nouvelle dans le bon dossier.</li>
+        <li><b>Rien ne quitte ta machine</b>Pas de compte, pas de serveur par défaut. Ton code, tes prompts et tes conversations restent chez toi.</li>
+        <li><b>Ta connexion Claude, telle quelle</b>Tes sessions restent tes sessions Claude Code habituelles : aucune clé d'API, aucun crédit consommé en plus.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="protocole">
+    <div class="wrap">
+      <div class="intro">
+        <p class="eyebrow">Le protocole</p>
+        <h2>Une norme ouverte pour les outils d'agents.</h2>
+        <p>Hameau ne devine pas ce que fait une session : un orchestrateur, un plugin ou un script le lui déclare. Le démon et son interface ne sont qu'une mise en œuvre de ce protocole, écrit et versionné pour que d'autres outils s'y branchent.</p>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <h3>Déclarer</h3>
+          <p>Le rôle, l'équipe, la mission d'une session, au lancement par des variables d'environnement, ou en cours de route avec la commande <code>hameau</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Lire et agir</h3>
+          <p>L'API locale du démon, sur un socket Unix réservé à ton compte : l'état de toutes les sessions, leurs événements en direct, et les actions pour leur répondre.</p>
+        </div>
+        <div class="card">
+          <h3>Publier, si tu veux</h3>
+          <p>Un instantané réduit vers un serveur d'équipe dont tu donnes toi-même l'adresse. Jamais de code, de chemins, de prompts ni de conversations.</p>
+        </div>
+      </div>
+<pre class="cmd"><code><span class="c"># Une session qui se déclare orchestratrice de l'équipe « acme »</span>
+HAMEAU_ROLE=orchestrator HAMEAU_TEAM=acme claude
+<span class="c"># Depuis la session : sa mission du moment</span>
+hameau mission --title "Recette 1.1" --status "en recette"
+<span class="c"># Depuis n'importe quel outil : l'état de toutes les sessions</span>
+curl --unix-socket ~/.config/hameau/hameau.sock http://localhost/api/state</code></pre>
+    </div>
+  </section>
+
+  <section id="installer" class="sable">
+    <div class="wrap">
+      <div class="intro">
+        <p class="eyebrow">Installer</p>
+        <h2>Trois commandes, et tes sessions emménagent.</h2>
+        <p>Il te faut macOS, Node 24 ou plus récent, et Claude Code. herdr est facultatif.</p>
+      </div>
+<pre class="cmd"><code>git clone {{clone}} &amp;&amp; cd hameau
+npm install
+npm run service:install &amp;&amp; npm run hooks:install</code></pre>
+      <p class="apres">Le service démarre avec ta session macOS, les hooks sont ajoutés à <code>~/.claude/settings.json</code> sans toucher aux autres. Ouvre ensuite le Bureau avec <code>hameau open</code>.{{?docs}} Pas à pas, et sans herdr : <a href="/docs/">la documentation</a>.{{/docs}} Pour tout retirer : <code>npm run hooks:uninstall</code> puis <code>npm run service:uninstall</code>.</p>
+      {{?release}}<p class="apres">Sans git ni <code>npm install</code> : <a href="{{clone}}/releases/tag/v{{release}}">l'archive de la version {{release}}</a>, à vérifier par son empreinte SHA-256{{?docs}} (<a href="/docs/quickstart#depuis-une-archive-de-release">pas à pas</a>){{/docs}}.</p>{{/release}}
+    </div>
+  </section>
+
+  <section id="questions">
+    <div class="wrap">
+      <div class="intro"><p class="eyebrow">Questions</p><h2>Ce qu'on nous demande.</h2></div>
+      <div class="faq">
+        <details open><summary>Est-ce que ça consomme des crédits d'API ?</summary><p>Non. Hameau regarde tes sessions Claude Code habituelles, avec ta connexion Claude : il ne lance aucun modèle de son côté.</p></details>
+        <details><summary>Qu'est-ce qui sort de ma machine ?</summary><p>Rien, par défaut. Le démon écoute sur un socket Unix et sur 127.0.0.1 seulement, et ne connaît aucun serveur. Si tu le relies à un serveur d'équipe, il n'y publie qu'un instantané réduit : prénoms, états, un mot d'activité. Jamais ton code, tes chemins, tes prompts ni tes conversations.</p></details>
+        <details><summary>Faut-il herdr ?</summary><p>Non. Sans herdr, Hameau voit toutes tes sessions par les hooks de Claude Code. herdr ajoute le pilotage : lire l'écran d'une session, lui répondre depuis le Bureau, en lancer une nouvelle.</p></details>
+        <details><summary>Puis-je brancher mon propre outil ?</summary><p>Oui, c'est le but du protocole. Un orchestrateur déclare ses sessions par des variables d'environnement ou la commande hameau ; un autre outil lit l'état et les événements sur l'API locale. Les deux sont spécifiés et versionnés.</p></details>
+        <details><summary>Et pour une équipe ?</summary><p>Hameau s'arrête à ta machine. Pour voir les agents de toute une équipe, le démon peut publier vers un serveur d'équipe qui suit le protocole de publication{{?plica}}, comme Plica{{/plica}}.</p></details>
+        <details><summary>Sous quelle licence ?</summary><p>Apache-2.0, pour le code comme pour les modèles 3D maison. Le nom et le logo de Hameau sont des marques : le fichier TRADEMARKS du dépôt dit ce qu'on peut en faire.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="final">
+    <div class="wrap">
+      <h2>Hameau est un projet libre.</h2>
+      <p>Lis le code, ouvre une issue, propose une correction : la documentation et le code changent dans la même pull request.</p>
+      <p class="ctas">
+        {{?code}}<a class="btn btn-or" href="{{code}}">Le dépôt sur GitHub</a>{{/code}}
+        {{?docs}}<a class="btn btn-ligne" href="/docs/">La documentation</a>{{/docs}}
+        <a class="btn btn-ligne" href="/blog/">Le blog</a>
+      </p>
+      {{?plica}}<p class="plica-ligne">Pour votre équipe : <a href="{{plica}}">Plica</a>, l'espace d'équipe hébergé, branché sur Hameau.</p>{{/plica}}
+    </div>
+  </section>
+</main>
+
+@footer
+
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "f6b170bf4d874ee1993c19ff9e114e45"}'></script>
+</body>
+</html>

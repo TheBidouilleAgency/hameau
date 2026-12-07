@@ -1,0 +1,13 @@
+{
+  "name": "hameau-site",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "drafts": "BLOG_DRAFTS=1 node build.mjs"
+  },
+  "devDependencies": {
+    "highlight.js": "11.12.0",
+    "marked": "15.0.12"
+  }
+}

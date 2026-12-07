@@ -1,0 +1,14 @@
+
+/* « Hameau devient libre » (site.json, maintenance) : ajouté à styles.css seulement dans ce mode. */
+.bientot { position: relative; min-height: calc(100vh - 64px); min-height: calc(100svh - 64px); display: grid; align-content: center; padding: 72px 0 120px; }
+.bientot .wrap { position: relative; z-index: 1; }
+.bientot .logo { width: 72px; height: 72px; margin-bottom: 28px; }
+.bientot h1 { max-width: 16ch; }
+.bientot .lead { max-width: 48ch; }
+.bientot .note { margin-top: 22px; }
+.bientot .note a { color: var(--or); opacity: 1; }
+.bientot .toits { position: absolute; right: 0; bottom: 0; width: min(620px, 80%); height: auto; opacity: .07; pointer-events: none; }
+@media (max-width: 640px) {
+  .bientot { padding: 48px 0 96px; align-content: start; }
+  .bientot .logo { width: 56px; height: 56px; margin-bottom: 22px; }
+}
