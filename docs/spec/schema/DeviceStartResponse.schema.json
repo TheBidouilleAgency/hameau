@@ -33,7 +33,6 @@
     "interval",
     "expires_in"
   ],
-  "additionalProperties": false,
   "description": "POST /v1/device/start (no body): the server starts a device authorization (RFC 8628).",
   "definitions": {}
 }

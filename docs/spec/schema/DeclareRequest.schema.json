@@ -70,7 +70,6 @@
   "required": [
     "session"
   ],
-  "additionalProperties": false,
   "description": "A session tells the daemon what it is. Every key is optional; an empty string clears it; unknown or invalid values are ignored. Sent as JSON, or as a form (`field` repeated as `Key=Value`).",
   "definitions": {}
 }
