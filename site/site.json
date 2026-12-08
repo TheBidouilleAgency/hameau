@@ -1,6 +1,6 @@
 {
   "_doc": "Interrupteurs du site, lus par build.mjs. maintenance : true, la page d'accueil (FR et EN) est remplacée par « Hameau devient libre » (src/fr/bientot.html, src/en/soon.html) et l'en-tête perd ses liens vers les sections de l'accueil ; false, le site complet. SITE_MAINTENANCE=0 ou 1 le remplace le temps d'un build. plica : adresse https:// du site de Plica ; vide, aucun lien vers Plica. release : la version de la release publiée sur GitHub (0.6.0) ; remplie, l'accueil propose aussi l'archive de release ; vide, seulement git clone.",
   "maintenance": false,
-  "plica": "",
+  "plica": "https://plica.fr",
   "release": "0.6.0"
 }
